@@ -1,0 +1,16 @@
+{
+  "081e810c-129b-4742-aafb-27d5f8abc350": {
+    "id": "081e810c-129b-4742-aafb-27d5f8abc350",
+    "original_name": "380422868_24312426961704639_352765548699831387_n.mp4",
+    "filename": "081e810c-129b-4742-aafb-27d5f8abc350.mp4",
+    "file_size_bytes": 645934,
+    "file_size_human": "630.8 KB",
+    "duration_seconds": 6.6,
+    "width": 368,
+    "height": 656,
+    "fps": 30.0,
+    "total_frames": 198,
+    "created_at": "2026-10-23 21:04:08",
+    "stream_url": "/api/videos/081e810c-129b-4742-aafb-27d5f8abc350/stream"
+  }
+}
