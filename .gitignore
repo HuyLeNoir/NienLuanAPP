@@ -1,0 +1,25 @@
+# --- Toàn cục / OS / Editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# --- Thư mục Frontend (front/) ---
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/dist/
+frontend/build/
+frontend/.env.local
+frontend/.env*.local
+
+#
+backend/venv
+
+# --- Biến môi trường & File cấu hình nhạy cảm chung ---
+.env
+*.pem
+*.key
+*.sqlite
+*.db
