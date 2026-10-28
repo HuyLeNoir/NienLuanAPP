@@ -4,30 +4,12 @@ import os
 from shutil import which
 from pathlib import Path
 from typing import Any
+from dotenv import load_dotenv
 import cv2
 import numpy as np
 from PIL import Image
 
 from app.config import WEIGHTS_DIR
-
-
-def load_dotenv() -> None:
-    """Load simple KEY=VALUE entries from a local .env without extra dependencies."""
-    env_file = Path(".env")
-    if not env_file.is_file():
-        return
-    for line in env_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[7:].lstrip()
-        key, separator, value = line.partition("=")
-        if separator and key.strip():
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-                value = value[1:-1]
-            os.environ.setdefault(key.strip(), value)
 
 
 class VideoInferencePipeline:
