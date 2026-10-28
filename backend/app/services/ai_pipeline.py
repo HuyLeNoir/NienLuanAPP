@@ -1,10 +1,10 @@
 """Inference adapters for the three models described in PIPE.ipynb."""
 import json
 import os
+from dotenv import load_dotenv
 from shutil import which
 from pathlib import Path
 from typing import Any
-from dotenv import load_dotenv
 import cv2
 import numpy as np
 from PIL import Image
@@ -200,5 +200,9 @@ class VideoInferencePipeline:
         self._load_models()
         return {"audio": self._infer_audio(video_path), "objects": self._infer_objects(frames), "concepts": self._infer_concepts(frames)}
 
-load_dotenv()
+try:
+    import_module("dotenv").load_dotenv()
+except ModuleNotFoundError as exc:
+    if exc.name != "dotenv":
+        raise
 ai_pipeline = VideoInferencePipeline()
