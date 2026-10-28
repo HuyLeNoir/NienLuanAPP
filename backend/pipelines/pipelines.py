@@ -1,7 +1,6 @@
 import torch
 import torch.nn as nn
 from torchvision import transforms
-import matplotlib.pyplot as plt
 class InferencePipeline(nn.Module):
   def __init__(self, classifier_weights_path, num_classes=15):
     super().__init__()
@@ -44,10 +43,6 @@ class InferencePipeline(nn.Module):
     
     """Nhận vào ảnh PIL Image, trả về kết quả dự đoán"""
     # Xử lý ảnh đầu vào
-    plt.figure(figsize=(5,4))
-    plt.imshow(image)
-    plt.axis("off")
-    plt.show()
     img_tensor = self.transform(image).unsqueeze(0)  # Thêm batch dimension [1, 3, H, W]
     
     # Forward qua Backbone để lấy CLS token

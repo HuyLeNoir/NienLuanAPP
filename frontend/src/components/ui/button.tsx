@@ -3,30 +3,30 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-none text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0078d7] disabled:pointer-events-none disabled:opacity-40 cursor-pointer active:translate-y-[1px]",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer active:scale-[0.98]",
   {
     variants: {
       variant: {
         default:
-          "bg-[#0078d7] text-white hover:bg-[#1988e5] active:bg-[#0063b1] border border-[#0078d7]",
+          "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
         destructive:
-          "bg-[#e81123] text-white hover:bg-[#f12b3c] active:bg-[#c90e1d] border border-[#e81123]",
+          "bg-destructive text-white shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-[#3e3e3e] bg-[#222222] hover:bg-[#2c2c2c] hover:border-[#606060] text-[#f0f0f0]",
+          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
         secondary:
-          "bg-[#2d2d2d] text-[#f5f5f5] hover:bg-[#383838] border border-[#3e3e3e]",
+          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost:
-          "hover:bg-[#262626] text-[#cccccc] hover:text-white border border-transparent",
+          "hover:bg-accent hover:text-accent-foreground",
         link:
-          "text-[#0078d7] underline-offset-4 hover:underline border-none p-0 h-auto",
+          "text-primary underline-offset-4 hover:underline border-none p-0 h-auto",
         accent:
-          "bg-[#0078d7] text-white hover:bg-[#1a88e1] active:bg-[#0062ae] border border-[#0078d7]",
+          "bg-accent text-accent-foreground shadow-sm hover:bg-accent/80",
       },
       size: {
-        default: "h-9 px-4 py-1.5 text-xs",
-        sm: "h-7.5 px-3 text-xs",
-        lg: "h-10 px-5 text-sm font-semibold",
-        icon: "h-9 w-9 p-0",
+        default: "h-10 px-4 py-2",
+        sm: "h-9 rounded-md px-3",
+        lg: "h-11 rounded-lg px-8",
+        icon: "h-10 w-10",
       },
     },
     defaultVariants: {

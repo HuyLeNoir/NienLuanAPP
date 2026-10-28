@@ -5,6 +5,8 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, status, Request
 from fastapi.responses import StreamingResponse, FileResponse
 from app.services.video_service import video_service
 from app.schemas.video import VideoMetadata
+from app.services.ai_pipeline import ai_pipeline
+from fastapi.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/videos", tags=["Videos"])
 
@@ -77,6 +79,20 @@ async def upload_video(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi khi lưu video: {str(e)}")
+
+@router.post("/{video_id}/analyze")
+async def analyze_video(video_id: str):
+    """Chạy pipeline audio, object detection, concept classification; trả JSON kết quả thô."""
+    video_path = video_service.get_video_path(video_id)
+    if not video_path:
+        raise HTTPException(status_code=404, detail="Không tìm thấy file video gốc")
+    try:
+        results = await run_in_threadpool(ai_pipeline.analyze, video_path)
+        return {"video_id": video_id, "results": results}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi khi phân tích video: {exc}") from exc
 
 @router.get("", response_model=List[VideoMetadata])
 async def list_videos():

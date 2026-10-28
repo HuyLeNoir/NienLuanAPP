@@ -1,0 +1,92 @@
+[
+    {
+        "concept_id": "VC01",
+        "concept_name": "Bối cảnh hoàng tộc Huế",
+        "visual_description": "Bối cảnh phía sau là các công trình kiến trúc hoàng gia (cột son thếp vàng, mái ngói lưu ly vàng/xanh, thềm điện Đại Nội, tường gạch đỏ/vàng cổ kính). ",
+        "target_art": "Nhã nhạc cung đình Huế"
+    },
+    {
+        "concept_id": "VC02",
+        "concept_name": "Bên ngoài Đền thờ, Sân Đình",
+        "visual_description": "Bối cảnh là sân đình làng lát gạch đỏ, bậc thềm gian điện đền miếu. Hoặc có đền thờ, cổng chùa làm hậu cảnh",
+        "target_art": "Hát Xoan hoặc Quan Họ"
+    },
+    {
+        "concept_id": "VC03",
+        "concept_name": "Nhà gian",
+        "visual_description": "Không gian kiến trúc buôn làng với cột gỗ lớn, sàn gỗ mộc mạc hoặc mái tranh/lá chụm cao vút đặc trưng của không gian văn hóa Tây Nguyên.",
+        "target_art": "Cồng chiêng Tây Nguyên"
+    },
+    {
+        "concept_id": "VC04",
+        "concept_name": "Không gian âm nhạc nhỏ",
+        "visual_description": "Không gian trong nhà diện tích hẹp, nội thất gỗ mộc mạc (sập gụ, bàn trà thấp), ánh sáng vàng ấm, khoảng cách giữa người biểu diễn và khán giả cực kỳ gần.",
+        "target_art": "Ca trù"
+    },
+    {
+        "concept_id": "VC05",
+        "concept_name": "Sân khấu đờn ca tài tử",
+        "visual_description": "Nghệ sĩ đứng hát trên sân khấu nhỏ, ánh sáng, phông nền hoặc bố trí biểu diễn có tổ chức.",
+        "target_art": "Đờn ca tài tử"
+    },
+    {
+        "concept_id": "VC06",
+        "concept_name": "Dàn nhạc công",
+        "visual_description": "Một nhóm lớn nhạc công từ 5 người trở lên ở phía sau biểu diễn, các nhạc công có trang phục giống nhau. Dàn nghệ sĩ ngồi theo các hàng ngang thẳng tắp, khoảng cách đều nhau, hướng mặt trực diện về một hướng duy nhất theo quy chuẩn nghi lễ.",
+        "target_art": "Nhã nhạc cung đình Huế"
+    },
+    {
+        "concept_id": "VC07",
+        "concept_name": "Lễ hội cồng chiên",
+        "visual_description": "Một nhóm người cùng tham gia hoạt động âm nhạc hoặc múa tập thể, có người trực tiếp sử dụng cồng hoặc chiêng. Người tham gia có thể di chuyển thành vòng tròn quanh khoảng sân, cây nêu hoặc đống lửa. Bối cảnh có thể là sân làng hoặc không gian sinh hoạt cộng đồng Tây Nguyên. Không yêu cầu bắt buộc phải có lửa trại hay đội hình vòng tròn.",
+        "target_art": "Cồng chiêng Tây Nguyên"
+    },
+    {
+        "concept_id": "VC08",
+        "concept_name": "Cặp liền anh-liền chị",
+        "visual_description": "Nhiều cặp đôi nam - nữ đứng cạnh nhau. Nam có thể dùng tay cầm ô che cho nữ",
+        "target_art": "Quan họ Bắc Ninh"
+    },
+    {
+        "concept_id": "VC09",
+        "concept_name": "Nhóm hát Ca Trù",
+        "visual_description": "Một nhóm nhỏ thường là 3 người. Bố trí chặt chẽ 3 nhân vật chính ngồi quần gần nhau ở trung tâm trên một tấm thảm tre (một nữ ở giữa, hai người hai bên hỗ trợ). Trong đó có người sử dụng nhạc cụ là một cây đàn lớn).",
+        "target_art": "Ca trù"
+    },
+    {
+        "concept_id": "VC10",
+        "concept_name": "Nhóm nghệ sĩ đờn ca tài tử",
+        "visual_description": "Một nhóm nghệ sĩ đứng hoặc ngồi cạnh nhau trong không gian sân vườn, nhà chồi, gần cánh đồng lúa mát mẻ. Có nghệ sĩ đang chơi nhạc cụ.",
+        "target_art": "Đờn ca tài tử"
+    },
+    {
+        "concept_id": "VC11",
+        "concept_name": "Múa hát xoan",
+        "visual_description": "Nhóm người nữ mặc áo dài tối màu, có đeo khăn màu đen đứng theo hàng ngũ",
+        "target_art": "Hát Xoan"
+    },
+    {
+        "concept_id": "VC12",
+        "concept_name": "Dàn vũ công",
+        "visual_description": "Một nhóm vũ công đứng phía trước múa theo đội hình. Trang phục cung đình lộng lẫy. Tay cầm quạt hoặc đèn lồng hoa sen.",
+        "target_art": "Nhã nhạc cung đình Huế"
+    },
+    {
+        "concept_id": "VC13",
+        "concept_name": "Biểu diễn trên thuyền rồng",
+        "visual_description": "Nhóm nam-nữ đang đứng trên thuyền có hoạ tiết rồng. Bao quanh chiếc thuyền là sông hoặc hồ.",
+        "target_art": "Quan họ Bắc Ninh"
+    },
+    {
+        "concept_id": "VC14",
+        "concept_name": "Trong Đền thờ",
+        "visual_description": "Xuất hiện khung cảnh bên trong một đền thờ, đình, đặc trưng bởi các trụ cột tròn lớn.",
+        "target_art": "Hát Xoan"
+    },
+    {
+        "concept_id": "VC15",
+        "concept_name": "Múa trước bàn thờ",
+        "visual_description": "Có xuất hiện bàn thờ đi kèm với ly hương. Bối cảnh phù hợp với Hát Xoan, vốn dùng để dâng lên Vua Hùng",
+        "target_art": "Hát Xoan"
+    }
+]

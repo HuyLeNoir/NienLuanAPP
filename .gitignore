@@ -15,8 +15,8 @@ frontend/.env.local
 frontend/.env*.local
 
 #
-backend/venv
-
+backend/venv/
+backend/storage/
 # --- Biến môi trường & File cấu hình nhạy cảm chung ---
 .env
 *.pem

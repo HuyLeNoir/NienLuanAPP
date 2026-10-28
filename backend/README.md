@@ -24,7 +24,9 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-*(Nếu bạn muốn dùng GPU với PyTorch hoặc YOLO, hãy cài thêm `torch torchvision` và `ultralytics` theo hướng dẫn của thư viện đó)*
+Các checkpoint và file vocab không được đính kèm trong notebook. Đặt `audio_resnet18_checkpoint.pth`, `classifier.pth`, `concept_vocab.json` vào `backend/weights/`; cài FFmpeg để đọc audio trong video. Sao chép `.env.example` thành `.env`, điền khóa Roboflow, rồi gọi `POST /api/videos/{video_id}/analyze` sau khi upload.
+
+PyTorch, TorchVision, TorchAudio và TorchCodec được ghim ở các phiên bản tương thích. Trên Windows CPU, cài các wheel CPU đồng bộ bằng `pip install torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 torchcodec==0.17.0 --index-url https://download.pytorch.org/whl/cpu`.
 
 ### Bước 3: Chạy server
 ```bash

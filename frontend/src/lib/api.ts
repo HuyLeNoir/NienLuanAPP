@@ -16,6 +16,24 @@ export interface VideoMetadata {
   stream_url: string;
 }
 
+export interface VideoAnalysisResult {
+  video_id: string;
+  results: {
+    audio: Record<string, unknown>;
+    objects: Record<string, unknown>;
+    concepts: Record<string, unknown>;
+  };
+}
+
+export async function analyzeVideoApi(videoId: string): Promise<VideoAnalysisResult> {
+  const response = await fetch(`${API_BASE_URL}/api/videos/${videoId}/analyze`, { method: "POST" });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || "Không thể phân tích video");
+  }
+  return response.json();
+}
+
 export async function uploadVideoApi(
   file: File,
   onProgress?: (pct: number) => void

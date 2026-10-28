@@ -51,7 +51,7 @@ const TabsList = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "inline-flex h-9 items-center justify-start rounded-none bg-[#191919] p-0 text-[#a0a0a0] border border-[#333333]",
+      "inline-flex h-10 items-center justify-start rounded-lg bg-muted p-1 text-muted-foreground",
       className
     )}
     {...props}
@@ -76,10 +76,10 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
         type="button"
         onClick={() => context.onValueChange(value)}
         className={cn(
-          "inline-flex h-full items-center justify-center whitespace-nowrap rounded-none px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 cursor-pointer border-b-2",
+          "inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           isSelected
-            ? "border-[#0078d7] bg-[#262626] text-white"
-            : "border-transparent text-[#999999] hover:text-[#f0f0f0] hover:bg-[#202020]",
+            ? "bg-background text-foreground shadow-sm"
+            : "text-muted-foreground hover:text-foreground",
           className
         )}
         {...props}

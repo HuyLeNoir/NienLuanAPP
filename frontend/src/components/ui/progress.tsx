@@ -12,13 +12,13 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
       <div
         ref={ref}
         className={cn(
-          "relative h-2 w-full overflow-hidden rounded-none bg-[#2d2d2d] border border-[#3a3a3a]",
+          "relative h-2 w-full overflow-hidden rounded-full bg-primary/20",
           className
         )}
         {...props}
       >
         <div
-          className="h-full w-full flex-1 bg-[#0078d7] transition-all duration-200 ease-linear rounded-none"
+          className="h-full w-full flex-1 rounded-full bg-primary transition-all duration-200 ease-linear"
           style={{ transform: `translateX(-${100 - clampedValue}%)` }}
         />
       </div>

@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { UploadCloud, Loader2, AlertCircle, X } from "lucide-react";
 import { uploadVideoApi, VideoMetadata } from "@/lib/api";
 import { Progress } from "./ui/progress";
+import { Alert, AlertDescription } from "./ui/alert";
 
 interface VideoUploadZoneProps {
   onVideoUploaded: (video: VideoMetadata) => void;
@@ -56,7 +57,7 @@ export const VideoUploadZone: React.FC<VideoUploadZoneProps> = ({
         }}
         onClick={() => !uploading && !disabled && fileInputRef.current?.click()}
         className={[
-          "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition-colors cursor-pointer",
+          "flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed bg-card p-10 text-center shadow-sm transition-colors cursor-pointer",
           isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/50",
           disabled ? "pointer-events-none opacity-50" : "",
         ].join(" ")}
@@ -94,13 +95,13 @@ export const VideoUploadZone: React.FC<VideoUploadZoneProps> = ({
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+        <Alert variant="destructive" className="flex items-center">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <AlertDescription>{error}</AlertDescription>
           <button onClick={() => setError(null)} className="ml-auto">
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </Alert>
       )}
     </div>
   );
