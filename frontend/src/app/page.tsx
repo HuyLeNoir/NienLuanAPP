@@ -50,6 +50,7 @@ import {
     SidebarMenuButton,
     SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { Switch } from "@/components/ui/switch";
 
 // =====================================================================
 // Types
@@ -69,6 +70,7 @@ interface Message {
 interface Options {
     threshold: number;
     frame_count: number;
+    raw_json: boolean;
 }
 
 // =====================================================================
@@ -109,10 +111,12 @@ function MessageBubble({
     message,
     onRetry,
     isAnalyzing,
+    raw_json,
 }: {
     message: Message;
     onRetry: (videoId: string) => void;
     isAnalyzing: (videoId: string) => boolean;
+    raw_json: Boolean;
 }) {
     const isUser = message.role === "user";
 
@@ -213,14 +217,14 @@ function MessageBubble({
                                 videoId={message.videoId}
                             />
 
-                            <div>
+                            {raw_json && <div>
                                 <p className="mb-1 text-xs font-medium text-muted-foreground">
                                     Dữ liệu JSON thô:
                                 </p>
                                 <pre className="max-h-72 overflow-auto rounded-xl bg-muted/60 p-4 text-xs leading-relaxed font-mono">
                                     {JSON.stringify(message.analysis.results, null, 2)}
                                 </pre>
-                            </div>
+                            </div>}
                         </CardContent>
                     </Card>
                 )}
@@ -255,6 +259,7 @@ export default function HomePage() {
     const [options, setOptions] = useState<Options>({
         frame_count: 10,
         threshold: 0.7,
+        raw_json: false
     });
 
     // Lịch sử video
@@ -657,6 +662,7 @@ export default function HomePage() {
                                 {messages.map((msg) => (
                                     <MessageBubble
                                         key={msg.id}
+                                        raw_json={options.raw_json}
                                         message={msg}
                                         isAnalyzing={(videoId) =>
                                             analyzingVideoIds.includes(videoId)
@@ -768,6 +774,10 @@ export default function HomePage() {
                                     step={0.1}
                                     className="w-full"
                                 />
+                            </div>
+                            <div >
+                                <Switch id="raw-json" checked={Boolean(options.raw_json)} onCheckedChange={(checked) => setOptions(prev => ({ ...prev, raw_json: checked }))} />
+                                <Label htmlFor="raw-json">Hiển thị raw JSON</Label>
                             </div>
                         </div>
                     </aside>
