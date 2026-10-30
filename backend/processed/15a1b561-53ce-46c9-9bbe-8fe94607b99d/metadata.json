@@ -1,0 +1,483 @@
+{
+  "video_id": "15a1b561-53ce-46c9-9bbe-8fe94607b99d",
+  "frames_analyzed": 20,
+  "counts": {
+    "trangphuc_quanho_nu": 12,
+    "non_quai_thau": 13,
+    "fan": 1,
+    "trangphuc_taynguyen": 1
+  },
+  "frames": [
+    {
+      "frame_index": 0,
+      "image": "frames/frame_000000.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 1,
+      "image": "frames/frame_000001.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.5,
+            "bbox": [
+              27,
+              9,
+              396,
+              359
+            ],
+            "detection_id": "41ab1824-89a5-43ca-adfe-e22b8d03df04"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 2,
+      "image": "frames/frame_000002.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.5794005393981934,
+            "bbox": [
+              0,
+              119,
+              274,
+              277
+            ],
+            "detection_id": "2714e7ef-1d02-4452-91a0-837fbd38fc27"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 3,
+      "image": "frames/frame_000003.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.8643088936805725,
+            "bbox": [
+              104,
+              20,
+              258,
+              192
+            ],
+            "detection_id": "1ff2e075-aadf-4f54-a5fa-def20a187919"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.542863130569458,
+            "bbox": [
+              102,
+              1,
+              296,
+              358
+            ],
+            "detection_id": "762cd1a1-8501-43ad-8d9a-02edd363d8ca"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 4,
+      "image": "frames/frame_000004.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 5,
+      "image": "frames/frame_000005.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.6774741411209106,
+            "bbox": [
+              182,
+              131,
+              436,
+              317
+            ],
+            "detection_id": "22d3b6ad-b284-4314-a4a7-0bec87a77387"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.3702242970466614,
+            "bbox": [
+              105,
+              14,
+              413,
+              359
+            ],
+            "detection_id": "171f0b31-caab-44dc-b40b-61142b6c8028"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 6,
+      "image": "frames/frame_000006.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.4035666584968567,
+            "bbox": [
+              289,
+              3,
+              535,
+              359
+            ],
+            "detection_id": "4d2c769a-eb93-44b0-9bf7-ae06822260dd"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 7,
+      "image": "frames/frame_000007.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.5736782550811768,
+            "bbox": [
+              59,
+              135,
+              247,
+              276
+            ],
+            "detection_id": "3c92e9e2-5da4-4034-a42d-ba6916b90980"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 8,
+      "image": "frames/frame_000008.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.8504682183265686,
+            "bbox": [
+              366,
+              77,
+              467,
+              312
+            ],
+            "detection_id": "439947c9-fb2a-487b-98f5-f26a677d71e1"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.8354835510253906,
+            "bbox": [
+              347,
+              118,
+              432,
+              200
+            ],
+            "detection_id": "9766e77c-619c-49c2-98e5-84663c806030"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 9,
+      "image": "frames/frame_000009.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.8778975009918213,
+            "bbox": [
+              381,
+              61,
+              561,
+              359
+            ],
+            "detection_id": "b672983b-ebc5-4b51-9d0b-a2039f3acd86"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.29259514808654785,
+            "bbox": [
+              0,
+              0,
+              93,
+              187
+            ],
+            "detection_id": "c5f667d6-6a48-4391-ac44-017c0aba8e28"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.22541701793670654,
+            "bbox": [
+              537,
+              157,
+              639,
+              336
+            ],
+            "detection_id": "69f8e255-eedf-4ce6-bd3c-f3761b69b77a"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 10,
+      "image": "frames/frame_000010.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.7592233419418335,
+            "bbox": [
+              375,
+              129,
+              543,
+              317
+            ],
+            "detection_id": "80b9d24b-e164-48e6-aad0-324564931065"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.259824275970459,
+            "bbox": [
+              366,
+              14,
+              639,
+              359
+            ],
+            "detection_id": "5413c2ca-ecb9-410b-9a9f-6e4f785fdba7"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 11,
+      "image": "frames/frame_000011.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 12,
+      "image": "frames/frame_000012.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.8181580305099487,
+            "bbox": [
+              317,
+              58,
+              474,
+              359
+            ],
+            "detection_id": "e857c59f-9d98-4fb4-8580-58046442bfac"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.808067798614502,
+            "bbox": [
+              162,
+              49,
+              289,
+              223
+            ],
+            "detection_id": "b6b11fe1-7f8a-466c-b712-ce483e83e820"
+          },
+          {
+            "class": "fan",
+            "confidence": 0.7074048519134521,
+            "bbox": [
+              419,
+              0,
+              538,
+              93
+            ],
+            "detection_id": "74619396-4a51-4e81-89e1-ef9f9d2cdcd0"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.49218809604644775,
+            "bbox": [
+              315,
+              143,
+              435,
+              316
+            ],
+            "detection_id": "3058f2e8-4d56-4d11-8ae8-7d9937e75dcc"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 13,
+      "image": "frames/frame_000013.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 14,
+      "image": "frames/frame_000014.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.8000680208206177,
+            "bbox": [
+              394,
+              103,
+              485,
+              277
+            ],
+            "detection_id": "a464587a-da4c-48a3-a9dd-445fc6d49a03"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 15,
+      "image": "frames/frame_000015.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.5736782550811768,
+            "bbox": [
+              118,
+              10,
+              392,
+              359
+            ],
+            "detection_id": "83d27f20-de46-481d-877b-6e0d9233f6ef"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.41774630546569824,
+            "bbox": [
+              40,
+              206,
+              312,
+              359
+            ],
+            "detection_id": "0bdf58c3-f5b3-445b-a7e8-0cdd63fbbfc4"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 16,
+      "image": "frames/frame_000016.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 17,
+      "image": "frames/frame_000017.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.7885829210281372,
+            "bbox": [
+              375,
+              65,
+              483,
+              323
+            ],
+            "detection_id": "adab65b9-3f4c-485c-8af6-2f145921fcce"
+          },
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.7866226434707642,
+            "bbox": [
+              413,
+              116,
+              508,
+              207
+            ],
+            "detection_id": "eaf3f113-2629-4321-893a-77998c2c0bdf"
+          },
+          {
+            "class": "trangphuc_taynguyen",
+            "confidence": 0.34775885939598083,
+            "bbox": [
+              32,
+              1,
+              166,
+              352
+            ],
+            "detection_id": "1ee16b26-5a74-4efe-965e-1aa8008c3629"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 18,
+      "image": "frames/frame_000018.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "non_quai_thau",
+            "confidence": 0.7233090996742249,
+            "bbox": [
+              433,
+              138,
+              527,
+              232
+            ],
+            "detection_id": "1066d8c9-3ea4-488a-972f-e5c9fc23343f"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.6113821864128113,
+            "bbox": [
+              389,
+              65,
+              478,
+              325
+            ],
+            "detection_id": "ae51fe96-c949-46fa-96ba-96070b80e86b"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 19,
+      "image": "frames/frame_000019.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    }
+  ]
+}

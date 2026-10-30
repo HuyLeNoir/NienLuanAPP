@@ -81,13 +81,13 @@ async def upload_video(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"Lỗi khi lưu video: {str(e)}")
 
 @router.post("/{video_id}/analyze")
-async def analyze_video(video_id: str):
+async def analyze_video(video_id: str, frame_count: int = 20, threshold: float = 0.7):
     """Chạy pipeline audio, object detection, concept classification; trả JSON kết quả thô."""
     video_path = video_service.get_video_path(video_id)
     if not video_path:
         raise HTTPException(status_code=404, detail="Không tìm thấy file video gốc")
     try:
-        results = await run_in_threadpool(ai_pipeline.analyze, video_path)
+        results = await run_in_threadpool(ai_pipeline.analyze, video_path, frame_count=frame_count, threshold=threshold)
         return {"video_id": video_id, "results": results}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

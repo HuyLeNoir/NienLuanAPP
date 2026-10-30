@@ -15,15 +15,24 @@ import {
     RotateCcw,
 } from "lucide-react";
 import { VideoUploadZone } from "@/components/VideoUploadZone";
-import {
-    VideoMetadata,
-    VideoAnalysisResult,
-    analyzeVideoApi,
-    getStreamUrl,
-} from "@/lib/api";
+import { VideoMetadata, VideoAnalysisResult, analyzeVideoApi, getStreamUrl } from "@/lib/api";
 import { formatSeconds } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+    Field,
+    FieldLabel,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLegend,
+    FieldSeparator,
+    FieldSet,
+    FieldContent,
+    FieldTitle,
+} from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 
 // =====================================================================
 // Types
@@ -38,6 +47,10 @@ interface Message {
     video?: VideoMetadata;
     analysis?: VideoAnalysisResult;
     videoId?: string;
+}
+interface Options {
+    threshold: number;
+    frame_count: number;
 }
 
 // =====================================================================
@@ -74,7 +87,15 @@ function VideoCard({ video }: { video: VideoMetadata }) {
     );
 }
 
-function MessageBubble({ message, onRetry, isAnalyzing }: { message: Message; onRetry: (videoId: string) => void; isAnalyzing: (videoId: string) => boolean }) {
+function MessageBubble({
+    message,
+    onRetry,
+    isAnalyzing,
+}: {
+    message: Message;
+    onRetry: (videoId: string) => void;
+    isAnalyzing: (videoId: string) => boolean;
+}) {
     const isUser = message.role === "user";
 
     return (
@@ -85,7 +106,7 @@ function MessageBubble({ message, onRetry, isAnalyzing }: { message: Message; on
                     isUser ? "bg-primary" : "bg-muted border border-border"
                 }`}
             >
-                {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4 text-primary" />}
+                {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4 text-black" />}
             </div>
 
             {/* Content */}
@@ -130,8 +151,18 @@ function MessageBubble({ message, onRetry, isAnalyzing }: { message: Message; on
                         )}
                         <span>{message.text}</span>
                         {message.text.startsWith("Phân tích thất bại") && message.videoId && (
-                            <Button variant="outline" size="sm" className="ml-2 h-8 shrink-0" disabled={isAnalyzing(message.videoId)} onClick={() => onRetry(message.videoId!)}>
-                                {isAnalyzing(message.videoId) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="ml-2 h-8 shrink-0"
+                                disabled={isAnalyzing(message.videoId)}
+                                onClick={() => onRetry(message.videoId!)}
+                            >
+                                {isAnalyzing(message.videoId) ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <RotateCcw className="mr-2 h-4 w-4" />
+                                )}
                                 Thử lại
                             </Button>
                         )}
@@ -188,6 +219,10 @@ export default function HomePage() {
     const [showUploadZone, setShowUploadZone] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [analyzingVideoIds, setAnalyzingVideoIds] = useState<string[]>([]);
+    const [options, setOptions] = useState<Options>({
+        frame_count: 20,
+        threshold: 0.7,
+    });
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // Scroll to bottom when messages change
@@ -198,23 +233,50 @@ export default function HomePage() {
     const addMessage = (msg: Omit<Message, "id">) => {
         setMessages((prev) => [...prev, { ...msg, id: Date.now().toString() + Math.random() }]);
     };
-    const runAnalysis = async (video: VideoMetadata) => {
+    const runAnalysis = async (video: VideoMetadata, options: Options) => {
         setAnalyzingVideoIds((current) => [...new Set([...current, video.id])]);
         const processingId = `processing-${video.id}`;
         setMessages((current) => [
-            ...current.filter((message) => message.id !== `error-${video.id}` && message.id !== processingId),
-            { id: processingId, role: "assistant", type: "processing", text: "Đang chạy ba mô hình để phân tích video. Quá trình này có thể mất vài phút...", videoId: video.id },
+            ...current.filter(
+                (message) => message.id !== `error-${video.id}` && message.id !== processingId,
+            ),
+            {
+                id: processingId,
+                role: "assistant",
+                type: "processing",
+                text: "Đang chạy ba mô hình để phân tích video. Quá trình này có thể mất vài phút...",
+                videoId: video.id,
+            },
         ]);
         try {
-            const analysis = await analyzeVideoApi(video.id);
+            const analysis = await analyzeVideoApi(video.id, options);
             setMessages((current) => [
-                ...current.filter((message) => message.id !== processingId && message.id !== `error-${video.id}`),
-                { id: `analysis-${video.id}`, role: "assistant", type: "result", analysis, videoId: video.id },
+                ...current.filter(
+                    (message) => message.id !== processingId && message.id !== `error-${video.id}`,
+                ),
+                {
+                    id: `analysis-${video.id}`,
+                    role: "assistant",
+                    type: "result",
+                    analysis,
+                    videoId: video.id,
+                },
             ]);
         } catch (error) {
             setMessages((current) => [
-                ...current.filter((message) => message.id !== processingId && message.id !== `error-${video.id}`),
-                { id: `error-${video.id}`, role: "assistant", type: "result", videoId: video.id, text: error instanceof Error ? `Phân tích thất bại: ${error.message}` : "Phân tích thất bại." },
+                ...current.filter(
+                    (message) => message.id !== processingId && message.id !== `error-${video.id}`,
+                ),
+                {
+                    id: `error-${video.id}`,
+                    role: "assistant",
+                    type: "result",
+                    videoId: video.id,
+                    text:
+                        error instanceof Error
+                            ? `Phân tích thất bại: ${error.message}`
+                            : "Phân tích thất bại.",
+                },
             ]);
         } finally {
             setAnalyzingVideoIds((current) => current.filter((id) => id !== video.id));
@@ -233,16 +295,11 @@ export default function HomePage() {
             type: "text",
             text: `Video "${video.original_name}" đã được tải lên thành công! (${video.file_size_human}${video.duration_seconds > 0 ? `, ${formatSeconds(video.duration_seconds)}` : ""})`,
         });
-        await runAnalysis(video);
+        await runAnalysis(video, options);
     };
 
     const handleSendVideoClick = () => {
         setShowUploadZone(true);
-        addMessage({
-            role: "user",
-            type: "text",
-            text: "Gửi video",
-        });
         addMessage({
             role: "assistant",
             type: "text",
@@ -270,33 +327,96 @@ export default function HomePage() {
             </header>
 
             {/* Messages area */}
-            <main className="flex-1 overflow-y-auto">
-                <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-                    {messages.map((msg) => (
-                        <MessageBubble key={msg.id} message={msg} isAnalyzing={(videoId) => analyzingVideoIds.includes(videoId)} onRetry={(videoId) => {
-                            const videoMessage = messages.find((candidate) => candidate.type === "video" && candidate.video?.id === videoId);
-                            if (videoMessage?.video) void runAnalysis(videoMessage.video);
-                        }} />
-                    ))}
+            {/* 1. Bọc ngoài bằng flex để chia cấu trúc trái (chat) - phải (options) */}
+            <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+                {/* PHẦN CHAT BÊN TRÁI */}
+                <main className="flex flex-1 flex-col overflow-hidden">
+                    {/* Vùng chứa tin nhắn cuộn được */}
+                    <div className="flex-1 overflow-y-auto">
+                        <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+                            {messages.map((msg) => (
+                                <MessageBubble
+                                    key={msg.id}
+                                    message={msg}
+                                    isAnalyzing={(videoId) => analyzingVideoIds.includes(videoId)}
+                                    onRetry={(videoId) => {
+                                        const videoMessage = messages.find(
+                                            (candidate) =>
+                                                candidate.type === "video" &&
+                                                candidate.video?.id === videoId,
+                                        );
+                                        if (videoMessage?.video)
+                                            void runAnalysis(videoMessage.video, options);
+                                    }}
+                                />
+                            ))}
 
-                    {/* Upload zone shown inline after user clicks send video */}
-                    {showUploadZone && (
-                        <div className="ml-11">
-                            <VideoUploadZone
-                                onVideoUploaded={handleVideoUploaded}
-                                disabled={isUploading}
+                            {/* Upload zone shown inline after user clicks send video */}
+                            {showUploadZone && (
+                                <div className="ml-11">
+                                    <VideoUploadZone
+                                        onVideoUploaded={handleVideoUploaded}
+                                        disabled={isUploading}
+                                    />
+                                </div>
+                            )}
+
+                            <div ref={messagesEndRef} />
+                        </div>
+                        <div></div>
+                    </div>
+                </main>
+
+                {/* PHẦN OPTIONS BÊN PHẢI (Cố định chiều rộng, ví dụ w-80 hoặc w-96) */}
+                <aside className="w-80 shrink-0 border-l border-border p-4 overflow-y-auto">
+                    <h3 className="font-semibold text-lg mb-4">Cài đặt Phân tích</h3>
+
+                    {/* Đặt các component hoặc input chỉnh options của bạn ở đây */}
+                    <div className="space-y-4">
+                        <div>
+                            <Label className="text-sm font-medium mb-0.5">
+                                Frame Count: {options.frame_count}
+                            </Label>
+                            <Slider
+                                value={[options.frame_count]}
+                                onValueChange={(value) =>
+                                    setOptions((prev) => ({
+                                        ...prev,
+                                        frame_count: typeof value === "number" ? value : value[0],
+                                    }))
+                                }
+                                min={5}
+                                max={50}
+                                step={5}
+                                className="w-full"
                             />
                         </div>
-                    )}
-
-                    <div ref={messagesEndRef} />
-                </div>
-            </main>
+                        <div>
+                            <Label className="text-sm font-medium mb-0.5">
+                                Threshold: {options.threshold}
+                            </Label>
+                            <Slider
+                                value={[options.threshold]}
+                                onValueChange={(value) =>
+                                    setOptions((prev) => ({
+                                        ...prev,
+                                        threshold: typeof value === "number" ? value : value[0],
+                                    }))
+                                }
+                                min={0}
+                                max={1}
+                                step={0.1}
+                                className="w-full"
+                            />
+                        </div>
+                    </div>
+                </aside>
+            </div>
 
             {/* Input bar at bottom */}
             <footer className="border-t bg-white px-4 py-3">
                 <div className="mx-auto max-w-3xl">
-                    <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1">
+                    <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2">
                         <Button
                             variant="ghost"
                             size="icon"
@@ -308,9 +428,10 @@ export default function HomePage() {
                             <Paperclip className="h-4 w-4" />
                         </Button>
 
-                        <div className="flex-1 text-sm text-muted-foreground select-none">
-                            Nhấn 📎 để gửi video phân tích...
-                        </div>
+                        <input
+                            placeholder="Gửi video để phân tích..."
+                            className="outline-none border-none flex-1 text-sm text-muted-foreground select-none"
+                        ></input>
 
                         <Button
                             size="sm"
@@ -319,7 +440,7 @@ export default function HomePage() {
                             disabled={showUploadZone || isUploading}
                         >
                             <Send className="h-4 w-4 mr-1.5" />
-                            Gửi video
+                            Gửi
                         </Button>
                     </div>
                     <p className="mt-2 text-center text-xs text-muted-foreground">

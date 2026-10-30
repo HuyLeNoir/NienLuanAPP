@@ -1,0 +1,635 @@
+{
+  "video_id": "071ff9d7-16b5-4cd3-a943-eba66cdaadda",
+  "frames_analyzed": 10,
+  "counts": {
+    "trangphuc_cungdinh_nam": 42,
+    "guitar": 2,
+    "trangphuc_quanho_nu": 1,
+    "dan_sen": 1,
+    "trangphuc_taynguyen": 2
+  },
+  "frames": [
+    {
+      "frame_index": 0,
+      "image": "frames/frame_000000.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8991247415542603,
+            "bbox": [
+              321,
+              292,
+              492,
+              717
+            ],
+            "detection_id": "167e3191-6269-4fe1-9f2f-f0ebad39b3d3"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8933094143867493,
+            "bbox": [
+              1110,
+              319,
+              1266,
+              719
+            ],
+            "detection_id": "7ad574c7-78c6-4dd4-82ba-c2764122a407"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8902919292449951,
+            "bbox": [
+              108,
+              294,
+              271,
+              715
+            ],
+            "detection_id": "a02be846-4f0a-4a25-b1a2-db7503c873f9"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8774785399436951,
+            "bbox": [
+              871,
+              281,
+              1064,
+              719
+            ],
+            "detection_id": "5b27f37d-6b2d-48cd-8698-73b653dc59ac"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.6113821864128113,
+            "bbox": [
+              629,
+              312,
+              767,
+              719
+            ],
+            "detection_id": "1a7d1efa-4f85-4657-9650-cdd0ae4d5b33"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.28937116265296936,
+            "bbox": [
+              823,
+              306,
+              908,
+              689
+            ],
+            "detection_id": "5e6d98fb-ea20-4991-a9c3-d83cbb259852"
+          }
+        ],
+        "objects": [
+          {
+            "class": "guitar",
+            "confidence": 0.7934512495994568,
+            "bbox": [
+              337,
+              382,
+              534,
+              496
+            ],
+            "has_mask": true,
+            "detection_id": "73ec3718-7464-410a-9819-4176e02cc643"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 1,
+      "image": "frames/frame_000001.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 2,
+      "image": "frames/frame_000002.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.26132965087890625,
+            "bbox": [
+              1244,
+              257,
+              1279,
+              488
+            ],
+            "detection_id": "7d6bb714-d445-4ebc-94ae-0ebbd79ee8fd"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 3,
+      "image": "frames/frame_000003.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 4,
+      "image": "frames/frame_000004.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9118072390556335,
+            "bbox": [
+              1102,
+              206,
+              1279,
+              719
+            ],
+            "detection_id": "4681ac7e-acd0-431f-80f7-8de14fc86c54"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9079643487930298,
+            "bbox": [
+              766,
+              191,
+              958,
+              711
+            ],
+            "detection_id": "5198577c-0b9b-47cd-b632-5d0f33183fab"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9032941460609436,
+            "bbox": [
+              1,
+              232,
+              126,
+              642
+            ],
+            "detection_id": "ce30d531-cb28-4421-869e-add992c9e709"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8895261287689209,
+            "bbox": [
+              389,
+              227,
+              587,
+              719
+            ],
+            "detection_id": "a05b01d9-f10d-4e71-89f8-04dadc6945ef"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8766366839408875,
+            "bbox": [
+              586,
+              234,
+              713,
+              634
+            ],
+            "detection_id": "a4242cbb-8759-4296-a2f9-9ca23faed9f7"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8688278198242188,
+            "bbox": [
+              85,
+              232,
+              275,
+              719
+            ],
+            "detection_id": "92e8642b-82be-4b1b-8f48-fc669f3ba6f7"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8459442853927612,
+            "bbox": [
+              285,
+              243,
+              420,
+              631
+            ],
+            "detection_id": "ad4815b2-1d5e-41f8-9db0-1c233c02e451"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 5,
+      "image": "frames/frame_000005.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9161110520362854,
+            "bbox": [
+              714,
+              263,
+              834,
+              658
+            ],
+            "detection_id": "051d46ab-6614-4f5c-83ee-11f224d84d45"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.901229977607727,
+            "bbox": [
+              547,
+              244,
+              701,
+              719
+            ],
+            "detection_id": "c8f2a547-9c76-4343-bf62-6930518a04e0"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8864172101020813,
+            "bbox": [
+              434,
+              254,
+              558,
+              646
+            ],
+            "detection_id": "b75e546c-d42b-44f3-b1b8-082593f5f074"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8816165924072266,
+            "bbox": [
+              154,
+              209,
+              358,
+              719
+            ],
+            "detection_id": "3f621030-1070-4ba7-97c0-6c0024604373"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8714772462844849,
+            "bbox": [
+              831,
+              201,
+              1039,
+              718
+            ],
+            "detection_id": "bb81229f-f30c-4379-a8b6-bd74b71ccfa2"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8697161674499512,
+            "bbox": [
+              1013,
+              255,
+              1164,
+              701
+            ],
+            "detection_id": "529dfaad-84cf-4c2c-8007-e433a76c09c6"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.7114314436912537,
+            "bbox": [
+              1,
+              182,
+              78,
+              719
+            ],
+            "detection_id": "99020a1b-8261-46be-aed9-d785645f76fc"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.4426366090774536,
+            "bbox": [
+              1224,
+              248,
+              1279,
+              715
+            ],
+            "detection_id": "ae544e30-3858-48db-9a82-72e225153f52"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_sen",
+            "confidence": 0.8391423225402832,
+            "bbox": [
+              851,
+              306,
+              1179,
+              469
+            ],
+            "has_mask": true,
+            "detection_id": "adc5da61-b467-43a6-81c8-93f66525b6f1"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 6,
+      "image": "frames/frame_000006.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.925230085849762,
+            "bbox": [
+              1016,
+              246,
+              1205,
+              718
+            ],
+            "detection_id": "8fc9a17f-643c-493a-bee5-49d4eaf6deec"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9136754274368286,
+            "bbox": [
+              212,
+              254,
+              349,
+              662
+            ],
+            "detection_id": "98d0e526-8cd4-4712-89b5-49ddb06c15aa"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8962537050247192,
+            "bbox": [
+              685,
+              238,
+              864,
+              718
+            ],
+            "detection_id": "d089fce4-9f9e-4c4a-8865-3d44e26ca84e"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8933094143867493,
+            "bbox": [
+              1,
+              254,
+              180,
+              719
+            ],
+            "detection_id": "2d07903e-eca8-4fbd-91db-c6d4f5b9e113"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8872013092041016,
+            "bbox": [
+              507,
+              266,
+              635,
+              669
+            ],
+            "detection_id": "6084533e-70f4-460e-b781-62b5f12ae6f8"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.852936863899231,
+            "bbox": [
+              317,
+              208,
+              505,
+              719
+            ],
+            "detection_id": "e3cbda3c-0aa2-481c-a031-107407db169c"
+          }
+        ],
+        "objects": [
+          {
+            "class": "guitar",
+            "confidence": 0.5576108694076538,
+            "bbox": [
+              336,
+              317,
+              632,
+              462
+            ],
+            "has_mask": true,
+            "detection_id": "880b3f82-638a-4aab-a097-46d6479a7f98"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 7,
+      "image": "frames/frame_000007.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9167100787162781,
+            "bbox": [
+              778,
+              318,
+              959,
+              719
+            ],
+            "detection_id": "13cf6217-e197-4036-a4e3-8f2aba01887d"
+          },
+          {
+            "class": "trangphuc_taynguyen",
+            "confidence": 0.8198937177658081,
+            "bbox": [
+              1029,
+              318,
+              1246,
+              719
+            ],
+            "detection_id": "1404b87b-0b36-4334-9ba3-a90f263d1402"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 8,
+      "image": "frames/frame_000008.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9079643487930298,
+            "bbox": [
+              619,
+              351,
+              746,
+              716
+            ],
+            "detection_id": "a5b6d5b6-3a40-45d0-a351-12e8aa48c8a8"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9059895277023315,
+            "bbox": [
+              434,
+              297,
+              640,
+              719
+            ],
+            "detection_id": "ee2b0808-2eef-40b3-8c4c-4bc3f46a9dc8"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9039729833602905,
+            "bbox": [
+              802,
+              316,
+              1007,
+              717
+            ],
+            "detection_id": "43526a41-17b1-4b2b-9fd8-b35df7796a6f"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9019226431846619,
+            "bbox": [
+              308,
+              342,
+              441,
+              719
+            ],
+            "detection_id": "9dfe5c37-0c06-4954-b5e7-35083db937d1"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8918098211288452,
+            "bbox": [
+              13,
+              327,
+              154,
+              718
+            ],
+            "detection_id": "bd6922a0-9dd7-4b95-852e-f0497201f5a9"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8895261287689209,
+            "bbox": [
+              1152,
+              333,
+              1279,
+              719
+            ],
+            "detection_id": "91bcc3e1-a1dc-48de-99f8-5e137a4253ba"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.7981867790222168,
+            "bbox": [
+              140,
+              341,
+              294,
+              719
+            ],
+            "detection_id": "93f80b3b-9514-49c3-876a-2084dac16684"
+          }
+        ],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 9,
+      "image": "frames/frame_000009.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9184834957122803,
+            "bbox": [
+              800,
+              330,
+              920,
+              718
+            ],
+            "detection_id": "b7071931-f7cd-4aa1-8ddf-374cd65a6618"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.9019226431846619,
+            "bbox": [
+              988,
+              283,
+              1181,
+              718
+            ],
+            "detection_id": "9d6381fe-63e6-4c2c-915b-ae8c4169b416"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8856285810470581,
+            "bbox": [
+              619,
+              276,
+              816,
+              718
+            ],
+            "detection_id": "5b27878c-6747-46a6-aff1-85f5e23f2910"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8832350969314575,
+            "bbox": [
+              218,
+              305,
+              343,
+              716
+            ],
+            "detection_id": "75285994-f636-483f-823e-321db267b54d"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8732177019119263,
+            "bbox": [
+              505,
+              321,
+              629,
+              719
+            ],
+            "detection_id": "3ebe5fb9-5980-4875-aa81-fba8ea56bde0"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.8397353291511536,
+            "bbox": [
+              344,
+              321,
+              486,
+              719
+            ],
+            "detection_id": "033a7046-d8b8-4153-9bac-5442bd156410"
+          },
+          {
+            "class": "trangphuc_taynguyen",
+            "confidence": 0.5631378889083862,
+            "bbox": [
+              1,
+              274,
+              121,
+              719
+            ],
+            "detection_id": "af6d3802-9e56-4dd4-955f-4bdfcf0a5dd5"
+          },
+          {
+            "class": "trangphuc_cungdinh_nam",
+            "confidence": 0.47268345952033997,
+            "bbox": [
+              1,
+              273,
+              125,
+              719
+            ],
+            "detection_id": "cc4f6796-aebc-4985-996f-94ecf590ceaa"
+          }
+        ],
+        "objects": []
+      }
+    }
+  ]
+}
