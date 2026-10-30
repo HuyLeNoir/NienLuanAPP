@@ -2,9 +2,8 @@
   "video_id": "071ff9d7-16b5-4cd3-a943-eba66cdaadda",
   "frames_analyzed": 10,
   "counts": {
-    "trangphuc_cungdinh_nam": 42,
+    "trangphuc_cungdinh_nam": 41,
     "guitar": 2,
-    "trangphuc_quanho_nu": 1,
     "dan_sen": 1,
     "trangphuc_taynguyen": 2
   },
@@ -23,7 +22,7 @@
               492,
               717
             ],
-            "detection_id": "167e3191-6269-4fe1-9f2f-f0ebad39b3d3"
+            "detection_id": "67d6b1d5-73b0-49ba-b06c-868c0fcfd49f"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -34,7 +33,7 @@
               1266,
               719
             ],
-            "detection_id": "7ad574c7-78c6-4dd4-82ba-c2764122a407"
+            "detection_id": "26d850ad-c349-45a6-b84b-ebc4937fcc48"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -45,7 +44,7 @@
               271,
               715
             ],
-            "detection_id": "a02be846-4f0a-4a25-b1a2-db7503c873f9"
+            "detection_id": "30268f1c-6d55-4de4-a28e-665b2e500dd3"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -56,7 +55,7 @@
               1064,
               719
             ],
-            "detection_id": "5b27f37d-6b2d-48cd-8698-73b653dc59ac"
+            "detection_id": "e8b921a1-24ab-4dc8-be44-8a841fe5b1ae"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -67,18 +66,7 @@
               767,
               719
             ],
-            "detection_id": "1a7d1efa-4f85-4657-9650-cdd0ae4d5b33"
-          },
-          {
-            "class": "trangphuc_cungdinh_nam",
-            "confidence": 0.28937116265296936,
-            "bbox": [
-              823,
-              306,
-              908,
-              689
-            ],
-            "detection_id": "5e6d98fb-ea20-4991-a9c3-d83cbb259852"
+            "detection_id": "ee98a30f-a57f-4a41-a787-abee4953d72b"
           }
         ],
         "objects": [
@@ -92,7 +80,7 @@
               496
             ],
             "has_mask": true,
-            "detection_id": "73ec3718-7464-410a-9819-4176e02cc643"
+            "detection_id": "1b388212-0ca8-4ebf-be49-107b2a7b7f14"
           }
         ]
       }
@@ -109,19 +97,7 @@
       "frame_index": 2,
       "image": "frames/frame_000002.jpg",
       "detections": {
-        "clothing": [
-          {
-            "class": "trangphuc_quanho_nu",
-            "confidence": 0.26132965087890625,
-            "bbox": [
-              1244,
-              257,
-              1279,
-              488
-            ],
-            "detection_id": "7d6bb714-d445-4ebc-94ae-0ebbd79ee8fd"
-          }
-        ],
+        "clothing": [],
         "objects": []
       }
     },
@@ -147,7 +123,7 @@
               1279,
               719
             ],
-            "detection_id": "4681ac7e-acd0-431f-80f7-8de14fc86c54"
+            "detection_id": "dfd56b08-89f8-460d-8f75-76027a1e5e0a"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -158,7 +134,7 @@
               958,
               711
             ],
-            "detection_id": "5198577c-0b9b-47cd-b632-5d0f33183fab"
+            "detection_id": "d650979d-3f9f-429e-9a33-ce7e648c8194"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -169,7 +145,7 @@
               126,
               642
             ],
-            "detection_id": "ce30d531-cb28-4421-869e-add992c9e709"
+            "detection_id": "ea9db208-6e5b-4d1e-a18b-219092e2c4ae"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -180,7 +156,7 @@
               587,
               719
             ],
-            "detection_id": "a05b01d9-f10d-4e71-89f8-04dadc6945ef"
+            "detection_id": "c86f9481-1f9e-4399-81fa-2daa5e8c4860"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -191,7 +167,7 @@
               713,
               634
             ],
-            "detection_id": "a4242cbb-8759-4296-a2f9-9ca23faed9f7"
+            "detection_id": "dae4da07-67f1-4289-b5f5-3718ac9bae6d"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -202,7 +178,7 @@
               275,
               719
             ],
-            "detection_id": "92e8642b-82be-4b1b-8f48-fc669f3ba6f7"
+            "detection_id": "e3ef2c77-9564-479f-b254-d690699ac3eb"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -213,7 +189,7 @@
               420,
               631
             ],
-            "detection_id": "ad4815b2-1d5e-41f8-9db0-1c233c02e451"
+            "detection_id": "34886189-41a0-42a0-bb1d-54a91907a0ec"
           }
         ],
         "objects": []
@@ -233,7 +209,7 @@
               834,
               658
             ],
-            "detection_id": "051d46ab-6614-4f5c-83ee-11f224d84d45"
+            "detection_id": "3859dfb9-e81f-4533-b37e-af5af26aaebc"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -244,7 +220,7 @@
               701,
               719
             ],
-            "detection_id": "c8f2a547-9c76-4343-bf62-6930518a04e0"
+            "detection_id": "6c9e5c33-92ad-4f1a-b41f-21339f95636b"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -255,7 +231,7 @@
               558,
               646
             ],
-            "detection_id": "b75e546c-d42b-44f3-b1b8-082593f5f074"
+            "detection_id": "95a24ca8-19a5-4935-8778-3290d47a8ef1"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -266,7 +242,7 @@
               358,
               719
             ],
-            "detection_id": "3f621030-1070-4ba7-97c0-6c0024604373"
+            "detection_id": "9b83179b-863e-4de7-accb-de5c654e1013"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -277,7 +253,7 @@
               1039,
               718
             ],
-            "detection_id": "bb81229f-f30c-4379-a8b6-bd74b71ccfa2"
+            "detection_id": "d9b70b41-857e-4749-83dc-c0b1a13ef318"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -288,7 +264,7 @@
               1164,
               701
             ],
-            "detection_id": "529dfaad-84cf-4c2c-8007-e433a76c09c6"
+            "detection_id": "7e4d3dc9-72c6-44fa-bdc2-6076a6c406dd"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -299,7 +275,7 @@
               78,
               719
             ],
-            "detection_id": "99020a1b-8261-46be-aed9-d785645f76fc"
+            "detection_id": "81b5dc40-5e44-4bd1-a9f7-b2cdf7684214"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -310,7 +286,7 @@
               1279,
               715
             ],
-            "detection_id": "ae544e30-3858-48db-9a82-72e225153f52"
+            "detection_id": "a319f9db-4878-4865-add1-a86f42079d73"
           }
         ],
         "objects": [
@@ -324,7 +300,7 @@
               469
             ],
             "has_mask": true,
-            "detection_id": "adc5da61-b467-43a6-81c8-93f66525b6f1"
+            "detection_id": "12fc47bb-d874-4035-ad5d-563607f8b179"
           }
         ]
       }
@@ -343,7 +319,7 @@
               1205,
               718
             ],
-            "detection_id": "8fc9a17f-643c-493a-bee5-49d4eaf6deec"
+            "detection_id": "7b417267-e808-491a-adc8-4a2f5fccc535"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -354,7 +330,7 @@
               349,
               662
             ],
-            "detection_id": "98d0e526-8cd4-4712-89b5-49ddb06c15aa"
+            "detection_id": "32e5a655-1e8c-4c1f-ad2b-0c07252be793"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -365,7 +341,7 @@
               864,
               718
             ],
-            "detection_id": "d089fce4-9f9e-4c4a-8865-3d44e26ca84e"
+            "detection_id": "aab7a0c9-445e-4d66-8376-32341af90498"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -376,7 +352,7 @@
               180,
               719
             ],
-            "detection_id": "2d07903e-eca8-4fbd-91db-c6d4f5b9e113"
+            "detection_id": "bbbaa42e-1df9-435a-be45-569a176c5f69"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -387,7 +363,7 @@
               635,
               669
             ],
-            "detection_id": "6084533e-70f4-460e-b781-62b5f12ae6f8"
+            "detection_id": "007ae372-43db-4cbd-a78c-a3929cad00ca"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -398,7 +374,7 @@
               505,
               719
             ],
-            "detection_id": "e3cbda3c-0aa2-481c-a031-107407db169c"
+            "detection_id": "703dd085-f4e8-42d6-bb13-2272eb4c6901"
           }
         ],
         "objects": [
@@ -412,7 +388,7 @@
               462
             ],
             "has_mask": true,
-            "detection_id": "880b3f82-638a-4aab-a097-46d6479a7f98"
+            "detection_id": "6f032735-28d6-4522-970b-c621b2b46775"
           }
         ]
       }
@@ -431,7 +407,7 @@
               959,
               719
             ],
-            "detection_id": "13cf6217-e197-4036-a4e3-8f2aba01887d"
+            "detection_id": "c9b45a76-0e35-4ecf-8f99-06353a5c7ee9"
           },
           {
             "class": "trangphuc_taynguyen",
@@ -442,7 +418,7 @@
               1246,
               719
             ],
-            "detection_id": "1404b87b-0b36-4334-9ba3-a90f263d1402"
+            "detection_id": "cbbb30d0-eee8-4920-be9a-031389a454cf"
           }
         ],
         "objects": []
@@ -462,7 +438,7 @@
               746,
               716
             ],
-            "detection_id": "a5b6d5b6-3a40-45d0-a351-12e8aa48c8a8"
+            "detection_id": "a5ea7ba5-599d-4260-aed7-4c1f2ce1e56b"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -473,7 +449,7 @@
               640,
               719
             ],
-            "detection_id": "ee2b0808-2eef-40b3-8c4c-4bc3f46a9dc8"
+            "detection_id": "b8cc5142-b063-4399-b209-c6c382f5d4d1"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -484,7 +460,7 @@
               1007,
               717
             ],
-            "detection_id": "43526a41-17b1-4b2b-9fd8-b35df7796a6f"
+            "detection_id": "c6fbb590-c8a3-4481-8312-29b56c8d990f"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -495,7 +471,7 @@
               441,
               719
             ],
-            "detection_id": "9dfe5c37-0c06-4954-b5e7-35083db937d1"
+            "detection_id": "2c8ba2b8-8dcb-406d-b725-f60038016595"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -506,7 +482,7 @@
               154,
               718
             ],
-            "detection_id": "bd6922a0-9dd7-4b95-852e-f0497201f5a9"
+            "detection_id": "ab497b59-ddb5-480f-ab4f-05d4b514aebc"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -517,7 +493,7 @@
               1279,
               719
             ],
-            "detection_id": "91bcc3e1-a1dc-48de-99f8-5e137a4253ba"
+            "detection_id": "eb990893-9a26-472b-a372-3b5c997dce49"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -528,7 +504,7 @@
               294,
               719
             ],
-            "detection_id": "93f80b3b-9514-49c3-876a-2084dac16684"
+            "detection_id": "31938ea1-45f9-4911-b530-def05ae2152c"
           }
         ],
         "objects": []
@@ -548,7 +524,7 @@
               920,
               718
             ],
-            "detection_id": "b7071931-f7cd-4aa1-8ddf-374cd65a6618"
+            "detection_id": "639dae99-2ca1-423c-9499-4511b78fbf76"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -559,7 +535,7 @@
               1181,
               718
             ],
-            "detection_id": "9d6381fe-63e6-4c2c-915b-ae8c4169b416"
+            "detection_id": "12c537f2-f789-426d-a4a8-407f828d4c53"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -570,7 +546,7 @@
               816,
               718
             ],
-            "detection_id": "5b27878c-6747-46a6-aff1-85f5e23f2910"
+            "detection_id": "430a218b-ddcc-40d5-ac0d-a1b3506033bd"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -581,7 +557,7 @@
               343,
               716
             ],
-            "detection_id": "75285994-f636-483f-823e-321db267b54d"
+            "detection_id": "791f24d0-4ffa-4b34-9140-ed09e7a81d89"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -592,7 +568,7 @@
               629,
               719
             ],
-            "detection_id": "3ebe5fb9-5980-4875-aa81-fba8ea56bde0"
+            "detection_id": "e3891874-0697-42af-bf4d-b539f31e3277"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -603,7 +579,7 @@
               486,
               719
             ],
-            "detection_id": "033a7046-d8b8-4153-9bac-5442bd156410"
+            "detection_id": "910e0dd7-0703-413e-954d-497c6a1fcbfc"
           },
           {
             "class": "trangphuc_taynguyen",
@@ -614,7 +590,7 @@
               121,
               719
             ],
-            "detection_id": "af6d3802-9e56-4dd4-955f-4bdfcf0a5dd5"
+            "detection_id": "a1d7e352-e281-430c-acd9-096083ba6b46"
           },
           {
             "class": "trangphuc_cungdinh_nam",
@@ -625,7 +601,7 @@
               125,
               719
             ],
-            "detection_id": "cc4f6796-aebc-4985-996f-94ecf590ceaa"
+            "detection_id": "91ba937a-ddcf-4f70-9a59-a84085ad3583"
           }
         ],
         "objects": []

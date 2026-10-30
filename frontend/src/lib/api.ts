@@ -1,3 +1,6 @@
+export * from "./interface";
+import type { VideoAnalysisResult } from "./interface";
+
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export interface VideoMetadata {
@@ -14,18 +17,10 @@ export interface VideoMetadata {
     created_at: string;
     stream_url: string;
 }
+
 interface Options {
     threshold: number;
     frame_count: number;
-}
-
-export interface VideoAnalysisResult {
-    video_id: string;
-    results: {
-        audio: Record<string, unknown>;
-        objects: Record<string, unknown>;
-        concepts: Record<string, unknown>;
-    };
 }
 
 export async function analyzeVideoApi(
@@ -105,4 +100,31 @@ export async function fetchVideosApi(): Promise<VideoMetadata[]> {
 
 export function getStreamUrl(videoId: string): string {
     return `${API_BASE_URL}/api/videos/${videoId}/stream`;
+}
+
+export async function fetchProcessedMetadataApi(videoId: string): Promise<Record<string, unknown>> {
+    const res = await fetch(`${API_BASE_URL}/api/videos/${videoId}/processed/metadata`);
+    if (!res.ok) {
+        if (res.status === 404) {
+            throw new Error("NOT_ANALYZED");
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { detail?: string }).detail || "Không thể tải metadata");
+    }
+    return res.json();
+}
+
+export function getProcessedImageUrl(videoId: string, imagePath: string): string {
+    if (!imagePath) return "";
+    if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
+        return imagePath;
+    }
+    let clean = imagePath.replace(/^\/+/, "");
+    if (clean.startsWith("processed/")) {
+        clean = clean.replace(/^processed\//, "");
+    }
+    if (clean.startsWith(`${videoId}/`)) {
+        return `${API_BASE_URL}/processed/${clean}`;
+    }
+    return `${API_BASE_URL}/processed/${videoId}/${clean}`;
 }

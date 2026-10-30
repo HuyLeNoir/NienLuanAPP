@@ -1,11 +1,13 @@
+import json
 import os
 from pathlib import Path
 from typing import List
 from fastapi import APIRouter, UploadFile, File, HTTPException, status, Request
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse, JSONResponse
 from app.services.video_service import video_service
 from app.schemas.video import VideoMetadata
 from app.services.ai_pipeline import ai_pipeline
+from app.config import PROCESSED_DIR
 from fastapi.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/videos", tags=["Videos"])
@@ -43,7 +45,7 @@ def stream_video_file(file_path: Path, request: Request):
         bytes_prefix = "bytes="
         if not range_header.startswith(bytes_prefix):
             raise HTTPException(status_code=400, detail="Invalid Range header")
-        
+
         range_str = range_header[len(bytes_prefix):]
         parts = range_str.split("-")
         start = int(parts[0]) if parts[0] else 0
@@ -93,6 +95,22 @@ async def analyze_video(video_id: str, frame_count: int = 20, threshold: float =
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi khi phân tích video: {exc}") from exc
+
+@router.get("/{video_id}/processed/metadata")
+async def get_processed_metadata(video_id: str):
+    """Lấy metadata.json đã lưu từ lần phân tích trước (không chạy lại pipeline)."""
+    metadata_path = PROCESSED_DIR / video_id / "metadata.json"
+    if not metadata_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Chưa có kết quả phân tích cho video {video_id}. Hãy chạy phân tích trước."
+        )
+    try:
+        with metadata_path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        return JSONResponse(content=data)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi đọc metadata: {exc}") from exc
 
 @router.get("", response_model=List[VideoMetadata])
 async def list_videos():

@@ -9,7 +9,7 @@ if sys.platform.startswith("win"):
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from app.config import ALLOWED_ORIGINS, UPLOAD_DIR, OUTPUT_DIR
+from app.config import ALLOWED_ORIGINS, UPLOAD_DIR, OUTPUT_DIR, PROCESSED_DIR
 from app.routes.video import router as video_router
 
 app = FastAPI(
@@ -28,6 +28,8 @@ app.add_middleware(
 
 app.mount("/static/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 app.mount("/static/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
+app.mount("/processed", StaticFiles(directory=str(PROCESSED_DIR)), name="processed")
+app.mount("/static/processed", StaticFiles(directory=str(PROCESSED_DIR)), name="static_processed")
 
 app.include_router(video_router)
 

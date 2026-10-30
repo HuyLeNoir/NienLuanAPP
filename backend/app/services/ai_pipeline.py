@@ -203,6 +203,32 @@ from app.config import WEIGHTS_DIR
 #         self._load_models()
 #         return {"audio": self._infer_audio(video_path), "objects": self._infer_objects(frames, threshold), "concepts": self._infer_concepts(frames, threshold=threshold)}
 
+
+label2color = {
+    "den_long": (230, 50, 30),                 # Đỏ đèn lồng
+    "fan": (245, 222, 179),                    # Màu quạt giấy (Wheat)
+    "non_quai_thau": (210, 180, 140),          # Màu nón quai thao (Tan)
+    "trangphuc_aobaba": (80, 100, 120),          # Xanh áo bà ba truyền thống
+    "trangphuc_cungdinh_nam": (180, 20, 30),     # Đỏ hoàng gia nam
+    "trangphuc_cungdinh_nam_2": (212, 175, 55),  # Vàng hoàng gia nam
+    "trangphuc_cungdinh_vucong": (255, 105, 180), # Hồng vũ công cung đình
+    "trangphuc_cungdinh_vucong_2": (255, 215, 0), # Vàng ánh kim vũ công
+    "trangphuc_namhatxoan": (139, 69, 19),       # Nâu đất hát xoan
+    "trangphuc_quanho_nu": (0, 128, 128),        # Xanh mớ ba quan họ nữ (Teal)
+    "trangphuc_taynguyen": (165, 42, 42),        # Đỏ thổ cẩm Tây Nguyên
+    "cong_chieng": (218, 165, 32),               # Vàng đồng cồng chiêng
+    "dan_bau": (139, 90, 43),                    # Gỗ đàn bầu
+    "dan_co": (120, 66, 18),                     # Gỗ đàn cò
+    "dan_day": (160, 82, 45),                    # Gỗ đàn đáy
+    "dan_nguyet": (205, 133, 63),                # Gỗ đàn nguyệt (Peru)
+    "dan_sen": (222, 184, 135),                  # Gỗ sáng đàn sen (BurlyWood)
+    "dan_tranh": (244, 164, 96),                 # Gỗ đàn tranh (SandyBrown)
+    "dan_ty_ba": (110, 38, 14),                  # Gỗ đàn tỳ bà sẫm màu
+    "guitar": (210, 105, 30),                    # Màu gỗ guitar (Chocolate)
+    "trong_quan": (139, 0, 0)                    # Đỏ sẫm thân trống quân
+}
+
+
 class VideoInferencePipeline:
     def __init__(self) -> None:
         self.device = os.getenv("AI_DEVICE", "cuda" if self._cuda_available() else "cpu")
@@ -216,6 +242,20 @@ class VideoInferencePipeline:
             return torch.cuda.is_available()
         except ImportError:
             return False
+
+    @staticmethod
+    def _get_color(label: str, default: tuple = (0, 200, 0)) -> tuple:
+        # Normalize label: strip whitespace, lowercase truoc khi lookup dict
+        normalized = label.strip().lower()
+        color = label2color.get(normalized)
+        if color is None:
+            # Partial match fallback khi prefix/suffix khac nhau
+            for key, val in label2color.items():
+                if key in normalized or normalized in key:
+                    color = val
+                    break
+        return color if color is not None else default
+
 
     def _load_models(self) -> None:
         if self._loaded:
@@ -430,7 +470,7 @@ class VideoInferencePipeline:
             x1, y1, x2, y2 = bbox
 
             # OpenCV is drawing on an RGB array here.
-            color = (0, 255, 0)
+            color = self._get_color(label, default=(0, 0, 255))
             cv2.rectangle(image, (x1, y1), (x2, y2), color, 2)
             cv2.putText(
                 image,
@@ -458,14 +498,18 @@ class VideoInferencePipeline:
         predictions: list[dict],
         alpha: float = 0.40,
     ) -> tuple[np.ndarray, list[dict]]:
-        """Overlay instrument segmentation masks. Input/output image is RGB."""
+        """Overlay instrument segmentation masks using custom class-based RGB colors. Input/output image is RGB."""
         height, width = image.shape[:2]
         detections = []
 
         for box in predictions:
             confidence = float(box.get("confidence", 0.0))
-
             label = str(box.get("class", "unknown"))
+            
+            # Lấy màu từ dictionary, nếu nhãn không có sẵn thì mặc định là màu trắng (255, 255, 255)
+            rgb_color = self._get_color(label, default=(0, 255, 0))
+            color_np = np.array(rgb_color, dtype=np.float32)
+
             rle = box.get("rle_mask")
             if not rle:
                 # Keep the detection metadata even if this prediction has no mask.
@@ -495,11 +539,10 @@ class VideoInferencePipeline:
                 })
                 continue
 
-            # Red in RGB. Blend only pixels belonging to the mask.
-            color = np.array([255, 0, 0], dtype=np.float32)
+            # Blend pixels belonging to the mask using class-specific color
             pixels = image[binary_mask].astype(np.float32)
             image[binary_mask] = (
-                pixels * (1.0 - alpha) + color * alpha
+                pixels * (1.0 - alpha) + color_np * alpha
             ).clip(0, 255).astype(np.uint8)
 
             contours, _ = cv2.findContours(
@@ -507,7 +550,7 @@ class VideoInferencePipeline:
                 cv2.RETR_EXTERNAL,
                 cv2.CHAIN_APPROX_SIMPLE,
             )
-            cv2.drawContours(image, contours, -1, (255, 0, 0), 2)
+            cv2.drawContours(image, contours, -1, rgb_color, 2)
 
             bbox = self._bbox_from_prediction(box, width, height)
             x1, y1, _, _ = bbox
@@ -517,7 +560,7 @@ class VideoInferencePipeline:
                 (x1, max(y1 - 8, 16)),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.5,
-                (255, 0, 0),
+                rgb_color,
                 2,
                 cv2.LINE_AA,
             )
@@ -627,10 +670,11 @@ class VideoInferencePipeline:
             })
 
         metadata = {
-            "video_id": safe_video_id,
-            "frames_analyzed": len(frame_metadata),
-            "counts": counts,
-            "frames": frame_metadata,
+            "object": {
+                "frames_analyzed": len(frame_metadata),
+                "counts": counts,
+                "frames": frame_metadata,
+            }
         }
 
         metadata_path = video_dir / "metadata.json"
@@ -638,7 +682,7 @@ class VideoInferencePipeline:
             json.dump(metadata, file, ensure_ascii=False, indent=2)
 
         return {
-            **metadata,
+            **metadata["object"],
             "metadata_path": str(metadata_path),
             "output_dir": str(video_dir),
         }
@@ -657,18 +701,38 @@ class VideoInferencePipeline:
 
         resolved_video_id = video_id or video_path.stem
 
+        audio_result = self._infer_audio(video_path)
+        objects_result = self._infer_objects(
+            frames,
+            video_id=resolved_video_id,
+            output_dir=output_dir,
+        )
+        concepts_result = self._infer_concepts(
+            frames,
+            threshold=threshold,
+        )
+
+        # Cập nhật metadata.json: ghi thêm audio và concepts vào file đã tạo bởi _infer_objects
+        safe_vid = self._safe_video_id(resolved_video_id)
+        base_dir = Path(output_dir or os.getenv("PROCESSED_DIR", "processed"))
+        metadata_path = base_dir / safe_vid / "metadata.json"
+        if metadata_path.exists():
+            try:
+                with metadata_path.open("r", encoding="utf-8") as f:
+                    existing_meta = json.load(f)
+                existing_meta["video_id"] = safe_vid
+                existing_meta["audio"] = audio_result
+                existing_meta["concepts"] = concepts_result
+                with metadata_path.open("w", encoding="utf-8") as f:
+                    json.dump(existing_meta, f, ensure_ascii=False, indent=2)
+            except Exception as exc:
+                print(f"Warning: Không thể cập nhật metadata.json với audio/concepts: {exc}")
+
         return {
-            "video_id": self._safe_video_id(resolved_video_id),
-            "audio": self._infer_audio(video_path),
-            "objects": self._infer_objects(
-                frames,
-                video_id=resolved_video_id,
-                output_dir=output_dir,
-            ),
-            "concepts": self._infer_concepts(
-                frames,
-                threshold=threshold,
-            ),
+            "video_id": safe_vid,
+            "audio": audio_result,
+            "objects": objects_result,
+            "concepts": concepts_result,
         }
 load_dotenv()
 ai_pipeline = VideoInferencePipeline()

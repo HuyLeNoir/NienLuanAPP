@@ -1,0 +1,271 @@
+{
+  "video_id": "125ab3ad-f89c-4f93-b8dd-450f961fecb8",
+  "frames_analyzed": 10,
+  "counts": {
+    "trangphuc_aobaba": 5,
+    "trangphuc_quanho_nu": 5,
+    "dan_day": 5
+  },
+  "frames": [
+    {
+      "frame_index": 0,
+      "image": "frames/frame_000000.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_aobaba",
+            "confidence": 0.6645405292510986,
+            "bbox": [
+              292,
+              308,
+              481,
+              590
+            ],
+            "detection_id": "e6c73c0b-ac1c-47a3-8f37-769ea1d4a829"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.4795036315917969,
+            "bbox": [
+              730,
+              293,
+              977,
+              587
+            ],
+            "detection_id": "ecbcfb73-a4b6-4dc7-ba00-5cda6848b846"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_day",
+            "confidence": 0.9286965727806091,
+            "bbox": [
+              748,
+              21,
+              997,
+              572
+            ],
+            "has_mask": true,
+            "detection_id": "44020274-aab7-40be-954e-6645745752e5"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 1,
+      "image": "frames/frame_000001.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_aobaba",
+            "confidence": 0.6636692881584167,
+            "bbox": [
+              292,
+              308,
+              481,
+              590
+            ],
+            "detection_id": "5135e472-ec27-4b91-b836-d2ae5b50086c"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.42155179381370544,
+            "bbox": [
+              730,
+              293,
+              977,
+              587
+            ],
+            "detection_id": "d78ae32a-90c5-4f8e-addf-1fb54438bab0"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_day",
+            "confidence": 0.9280665516853333,
+            "bbox": [
+              748,
+              21,
+              997,
+              573
+            ],
+            "has_mask": true,
+            "detection_id": "66e52be9-3fc7-4a78-8fd5-482ee726deb1"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 2,
+      "image": "frames/frame_000002.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 3,
+      "image": "frames/frame_000003.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 4,
+      "image": "frames/frame_000004.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 5,
+      "image": "frames/frame_000005.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 6,
+      "image": "frames/frame_000006.jpg",
+      "detections": {
+        "clothing": [],
+        "objects": []
+      }
+    },
+    {
+      "frame_index": 7,
+      "image": "frames/frame_000007.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_aobaba",
+            "confidence": 0.6592963337898254,
+            "bbox": [
+              292,
+              308,
+              481,
+              590
+            ],
+            "detection_id": "3f74e6dd-6eed-466c-93f9-a472d627691f"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.4234580099582672,
+            "bbox": [
+              730,
+              293,
+              977,
+              587
+            ],
+            "detection_id": "436af8e9-c49f-4891-833e-0805278b5162"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_day",
+            "confidence": 0.9279314279556274,
+            "bbox": [
+              748,
+              21,
+              997,
+              573
+            ],
+            "has_mask": true,
+            "detection_id": "7d7d0ed6-18f8-4db1-a4f4-b24354ebb924"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 8,
+      "image": "frames/frame_000008.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_aobaba",
+            "confidence": 0.6469058394432068,
+            "bbox": [
+              292,
+              308,
+              481,
+              590
+            ],
+            "detection_id": "0d2d5f43-da4f-407f-822b-c8044440d555"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.4158473610877991,
+            "bbox": [
+              730,
+              293,
+              977,
+              587
+            ],
+            "detection_id": "cd59140d-66e3-4be8-a7ef-0d09a70bc9e1"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_day",
+            "confidence": 0.9273755550384521,
+            "bbox": [
+              749,
+              21,
+              997,
+              572
+            ],
+            "has_mask": true,
+            "detection_id": "2e51bb9c-f52b-404c-9f5c-d40be881cbf4"
+          }
+        ]
+      }
+    },
+    {
+      "frame_index": 9,
+      "image": "frames/frame_000009.jpg",
+      "detections": {
+        "clothing": [
+          {
+            "class": "trangphuc_aobaba",
+            "confidence": 0.6451190710067749,
+            "bbox": [
+              293,
+              308,
+              481,
+              590
+            ],
+            "detection_id": "7cf24478-7735-4fc4-8f70-9888bcbb1455"
+          },
+          {
+            "class": "trangphuc_quanho_nu",
+            "confidence": 0.43878522515296936,
+            "bbox": [
+              730,
+              293,
+              977,
+              587
+            ],
+            "detection_id": "00f10264-6da0-4b06-a9ed-650edf79dd3c"
+          }
+        ],
+        "objects": [
+          {
+            "class": "dan_day",
+            "confidence": 0.9270117282867432,
+            "bbox": [
+              749,
+              21,
+              997,
+              573
+            ],
+            "has_mask": true,
+            "detection_id": "9bfb3256-922f-4d9c-abef-725b69c29bce"
+          }
+        ]
+      }
+    }
+  ]
+}
