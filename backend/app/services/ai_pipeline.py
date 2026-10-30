@@ -603,6 +603,8 @@ class VideoInferencePipeline:
         video_dir = base_dir / safe_video_id
         frames_dir = video_dir / "frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
+        raws_dir = video_dir / "raws"
+        raws_dir.mkdir(parents=True, exist_ok=True)
 
         client = InferenceHTTPClient(
             api_url="https://serverless.roboflow.com",
@@ -615,18 +617,29 @@ class VideoInferencePipeline:
         frame_metadata = []
 
         for frame_index, frame in enumerate(frames):
+
             if frame is None or frame.size == 0:
                 continue
+            
+            filename = f"frame_{frame_index:06d}.jpg"
+            image_path = raws_dir / filename
+
+            # cv2.imwrite expects BGR, while the pipeline stores RGB frames.
+            saved = cv2.imwrite(
+                str(image_path),
+                cv2.cvtColor(frame, cv2.COLOR_RGB2BGR),
+                [cv2.IMWRITE_JPEG_QUALITY, 90],
+            )
 
             response = client.run_workflow(
                 workspace_name=workspace,
                 workflow_id=workflow,
-                images={"image": frame},
-                use_cache=True,
+                images={"image": str(image_path)},
+                use_cache=False,
             )
+            result = response[0] if isinstance(response, list) and response else response        
 
-            # The SDK may return a list containing one workflow result.
-            result = response[0] if isinstance(response, list) and response else response
+
             # These keys match the actual workflow output supplied:
             # trangphuc_output.predictions and nhaccu_output.predictions.
             clothing_predictions = self._workflow_predictions(
@@ -648,7 +661,6 @@ class VideoInferencePipeline:
                 label = detection["class"]
                 counts[label] = counts.get(label, 0) + 1
 
-            filename = f"frame_{frame_index:06d}.jpg"
             image_path = frames_dir / filename
 
             # cv2.imwrite expects BGR, while the pipeline stores RGB frames.
