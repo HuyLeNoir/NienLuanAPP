@@ -1,6 +1,6 @@
 import sys
 import os
-
+import torch
 if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -16,4 +16,5 @@ if __name__ == "__main__":
     print("📍 Swagger API Docs: http://localhost:8000/docs")
     print("📍 Alternative ReDoc: http://localhost:8000/redoc")
     print("=" * 60)
+    print("Running on device" + (" GPU" if torch.cuda.is_available() else " CPU"))
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

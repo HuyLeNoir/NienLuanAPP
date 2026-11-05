@@ -24,3 +24,5 @@ backend/processed/
 *.key
 *.sqlite
 *.db
+
+.agents/
