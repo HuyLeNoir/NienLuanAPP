@@ -8,19 +8,13 @@ import {
     ChevronRight,
     Sparkles,
     Tag,
-    Eye,
     Layers,
     Info,
     Shirt,
     Music,
+    Volume2,
 } from "lucide-react";
-import {
-    VideoAnalysisResult,
-    FrameItem,
-    ConceptPrediction,
-    DetectionItem,
-    getProcessedImageUrl,
-} from "@/lib/api";
+import { VideoAnalysisResult, FrameItem, DetectionItem, getProcessedImageUrl } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -40,31 +34,174 @@ interface DetectedClassStats {
     maxConfidence: number;
 }
 
-// Từ điển hiển thị tên tiếng Việt thân thiện cho các nhãn phổ biến
+// Từ điển hiển thị tên tiếng Việt thân thiện cho các nhãn nhận diện Roboflow
 const LABEL_NAME_MAP: Record<string, string> = {
+    // Đạo cụ & Phụ kiện
+    den_long: "Đèn lồng",
+    fan: "Quạt giấy",
+    non_quai_thau: "Nón quai thao",
+    // Trang phục
+    trangphuc_aobaba: "Áo bà ba",
     trangphuc_cungdinh_nam: "Trang phục cung đình (Nam)",
-    trangphuc_cungdinh_nu: "Trang phục cung đình (Nữ)",
-    trangphuc_quanho_nam: "Trang phục quan họ (Nam)",
+    trangphuc_cungdinh_nam_2: "Trang phục cung đình (Nam 2)",
+    trangphuc_cungdinh_vucong: "Trang phục vũ công cung đình",
+    trangphuc_cungdinh_vucong_2: "Trang phục vũ công cung đình 2",
+    trangphuc_namhatxoan: "Trang phục nam hát xoan",
     trangphuc_quanho_nu: "Trang phục quan họ (Nữ)",
+    trangphuc_quanho_nam: "Trang phục quan họ (Nam)",
     trangphuc_taynguyen: "Trang phục Tây Nguyên",
     ao_tu_than: "Áo tứ thân",
     ao_dai: "Áo dài",
     ao_ngu_than: "Áo ngũ thân",
+    // Nhạc cụ
+    cong_chieng: "Cồng chiêng",
+    dan_bau: "Đàn bầu",
+    dan_co: "Đàn cò (nhị)",
+    dan_nhi: "Đàn nhị",
+    dan_day: "Đàn đáy",
+    dan_nguyet: "Đàn nguyệt",
     dan_sen: "Đàn sến",
     dan_tranh: "Đàn tranh",
-    dan_nhi: "Đàn nhị",
-    dan_nguyet: "Đàn nguyệt",
-    dan_day: "Đàn đáy",
-    dan_bau: "Đàn bầu",
+    dan_ty_ba: "Đàn tỳ bà",
     ti_ba: "Đàn tỳ bà",
     guitar: "Đàn Guitar",
     trong: "Trống",
+    trong_quan: "Trống quân",
     ken: "Kèn",
     sao: "Sáo",
     phach: "Phách",
     sinh_tien: "Sinh tiền",
-    cong_chieng: "Cồng chiêng",
 };
+
+// Từ điển tên tiếng Việt cho các thể loại âm thanh
+const AUDIO_LABEL_MAP: Record<string, string> = {
+    CongChiengTayNguyen: "Cồng chiêng Tây Nguyên",
+    NhaNhacCungDinhHue: "Nhã nhạc cung đình Huế",
+    QuanHoBacNinh: "Quan họ Bắc Ninh",
+    QuanHo: "Quan họ Bắc Ninh",
+    DonCaTaiTu: "Đờn ca tài tử",
+    HatXoanPhuTho: "Hát Xoan Phú Thọ",
+    HatXoan: "Hát Xoan",
+    CaTru: "Ca trù",
+};
+
+// Từ điển 14 khái niệm nghệ thuật (DINOv2 Concept Vocabulary)
+interface ConceptVocabItem {
+    concept_id: string;
+    concept_name: string;
+    visual_description: string;
+    target_art: string;
+}
+
+const CONCEPT_VOCAB_MAP: Record<string, ConceptVocabItem> = {
+    VC01: {
+        concept_id: "VC01",
+        concept_name: "Bối cảnh hoàng tộc Huế",
+        visual_description:
+            "Kiến trúc hoàng gia (cột son thếp vàng, ngói lưu ly, thềm điện Đại Nội, tường gạch đỏ/vàng cổ kính).",
+        target_art: "Nhã nhạc cung đình Huế",
+    },
+    VC02: {
+        concept_id: "VC02",
+        concept_name: "Bên ngoài Đền thờ, Sân Đình",
+        visual_description:
+            "Sân đình làng lát gạch đỏ, bậc thềm gian điện đền miếu, cổng chùa làm hậu cảnh.",
+        target_art: "Hát Xoan hoặc Quan Họ",
+    },
+    VC03: {
+        concept_id: "VC03",
+        concept_name: "Nhà gian",
+        visual_description:
+            "Không gian kiến trúc buôn làng với cột gỗ lớn, sàn gỗ mộc mạc hoặc mái tranh/lá cao vút đặc trưng.",
+        target_art: "Cồng chiêng Tây Nguyên",
+    },
+    VC04: {
+        concept_id: "VC04",
+        concept_name: "Không gian âm nhạc nhỏ",
+        visual_description:
+            "Không gian trong nhà hẹp, nội thất gỗ mộc mạc (sập gụ, bàn trà), khoảng cách người diễn và khán giả rất gần.",
+        target_art: "Ca trù",
+    },
+    VC05: {
+        concept_id: "VC05",
+        concept_name: "Sân khấu đờn ca tài tử",
+        visual_description:
+            "Nghệ sĩ đứng hát trên sân khấu nhỏ, ánh sáng hoặc phông nền biểu diễn có tổ chức.",
+        target_art: "Đờn ca tài tử",
+    },
+    VC06: {
+        concept_id: "VC06",
+        concept_name: "Dàn nhạc công",
+        visual_description:
+            "Nhóm nhạc công từ 5 người trở lên, trang phục đồng bộ, ngồi hàng ngang thẳng tắp hướng mặt theo quy chuẩn.",
+        target_art: "Nhã nhạc cung đình Huế",
+    },
+    VC07: {
+        concept_id: "VC07",
+        concept_name: "Lễ hội cồng chiêng",
+        visual_description:
+            "Nhóm người biểu diễn âm nhạc hoặc múa tập thể, sử dụng cồng hoặc chiêng quanh sân buôn làng hoặc đống lửa.",
+        target_art: "Cồng chiêng Tây Nguyên",
+    },
+    VC08: {
+        concept_id: "VC08",
+        concept_name: "Cặp liền anh - liền chị",
+        visual_description: "Nhiều cặp đôi nam - nữ đứng cạnh nhau, nam có thể cầm ô che cho nữ.",
+        target_art: "Quan họ Bắc Ninh",
+    },
+    VC09: {
+        concept_id: "VC09",
+        concept_name: "Nhóm hát Ca Trù",
+        visual_description:
+            "Nhóm nhỏ 3 người ngồi trên thảm tre (nữ ở giữa, 2 người hỗ trợ hai bên), có đàn đáy và phách.",
+        target_art: "Ca trù",
+    },
+    VC10: {
+        concept_id: "VC10",
+        concept_name: "Nhóm nghệ sĩ đờn ca tài tử",
+        visual_description:
+            "Nhóm nghệ sĩ đứng hoặc ngồi cạnh nhau trong không gian sân vườn, nhà chồi sông nước, chơi nhạc cụ.",
+        target_art: "Đờn ca tài tử",
+    },
+    VC11: {
+        concept_id: "VC11",
+        concept_name: "Múa hát xoan",
+        visual_description:
+            "Nhóm người nữ mặc áo dài tối màu, đeo khăn màu đen đứng theo hàng ngũ biểu diễn.",
+        target_art: "Hát Xoan",
+    },
+    VC12: {
+        concept_id: "VC12",
+        concept_name: "Dàn vũ công cung đình",
+        visual_description:
+            "Nhóm vũ công đứng trước múa theo đội hình, trang phục cung đình lộng lẫy, tay cầm quạt hoặc đèn lồng.",
+        target_art: "Nhã nhạc cung đình Huế",
+    },
+    VC13: {
+        concept_id: "VC13",
+        concept_name: "Biểu diễn trên thuyền rồng",
+        visual_description:
+            "Nhóm nam - nữ đứng trên thuyền rồng biểu diễn giữa hồ hoặc dòng sông quan họ.",
+        target_art: "Quan họ Bắc Ninh",
+    },
+    VC14: {
+        concept_id: "VC14",
+        concept_name: "Trong Đền thờ",
+        visual_description:
+            "Khung cảnh bên trong đền thờ, đình cổ đặc trưng bởi các trụ cột tròn lớn trang nghiêm.",
+        target_art: "Hát Xoan",
+    },
+};
+
+export interface DisplayConcept {
+    id: string;
+    rawId: string;
+    name: string;
+    targetArt?: string;
+    visualDescription?: string;
+    confidence: number;
+    isPositive: boolean;
+}
 
 function formatClassName(rawName: string): string {
     if (LABEL_NAME_MAP[rawName]) {
@@ -79,28 +216,154 @@ function formatClassName(rawName: string): string {
 export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGalleryProps) {
     const videoId =
         propVideoId ||
-        analysis.video_id ||
-        (analysis.results as { video_id?: string })?.video_id ||
+        analysis?.video_id ||
+        (analysis?.results as { video_id?: string })?.video_id ||
         "";
 
-    // 1. LẤY CHÍNH XÁC MẢNG PREDICTIONS CỦA CONCEPTS (DINOv2)
-    // Tuyệt đối không lấy nhầm từ detections/counts của objects hay roboflow
-    const conceptPredictions = useMemo<ConceptPrediction[]>(() => {
-        const res = analysis.results as Record<string, unknown> | undefined;
-        if (!res) return [];
+    // 1. TRÍCH XUẤT THÔNG TIN ÂM THANH (AUDIO CLASSIFICATION)
+    const audioInfo = useMemo(() => {
+        const res = (analysis?.results || {}) as Record<string, unknown>;
+        const audio = res.audio as
+            | {
+                  predicted_class_name?: string;
+                  confidence?: number;
+                  predicted_class_index?: number;
+              }
+            | undefined;
 
-        const conceptsRes = res.concepts as { predictions?: ConceptPrediction[] } | undefined;
-        if (Array.isArray(conceptsRes?.predictions)) {
-            return conceptsRes.predictions;
+        if (!audio?.predicted_class_name) return null;
+
+        const rawName = audio.predicted_class_name;
+        const displayName = AUDIO_LABEL_MAP[rawName] || formatClassName(rawName);
+        const confidence = typeof audio.confidence === "number" ? audio.confidence : 0;
+
+        return {
+            rawName,
+            displayName,
+            confidence,
+        };
+    }, [analysis]);
+
+    const visualInfo = useMemo(() => {
+        const res = (analysis?.results || {}) as Record<string, unknown>;
+        const visual = res.visual_classifier as
+            | {
+                  pred_label?: string;
+                  confidence?: number;
+              }
+            | undefined;
+
+        if (!visual?.pred_label) return null;
+
+        return {
+            displayName: AUDIO_LABEL_MAP[visual.pred_label] || formatClassName(visual.pred_label),
+            confidence: typeof visual.confidence === "number" ? visual.confidence : 0,
+        };
+    }, [analysis]);
+
+    // 2. TRÍCH XUẤT CÁC KHÁI NIỆM NGHỆ THUẬT (DINOv2 CONCEPTS)
+    // Hỗ trợ cấu trúc backend mới: { positive_prediction: [...], topk_mean_score: [...], mean_score: [...] }
+    // và fallback cấu trúc cũ: { predictions: [{ concept, confidence }] }
+    const conceptPredictions = useMemo<DisplayConcept[]>(() => {
+        const res = (analysis?.results || {}) as Record<string, unknown>;
+        const conceptsRes = res.concepts as
+            | {
+                  positive_prediction?: string[];
+                  topk_mean_score?: { concept_id: string; prob: number }[];
+                  mean_score?: { concept_id: string; prob: number }[];
+                  predictions?: { concept: string; confidence: number }[];
+              }
+            | undefined;
+
+        if (!conceptsRes) return [];
+
+        // Hỗ trợ cấu trúc backend mới: positive_prediction & topk_mean_score
+        if (
+            Array.isArray(conceptsRes.positive_prediction) ||
+            Array.isArray(conceptsRes.topk_mean_score) ||
+            Array.isArray(conceptsRes.mean_score)
+        ) {
+            const positiveSet = new Set<string>(conceptsRes.positive_prediction || []);
+            const scoreMap = new Map<string, number>();
+
+            (conceptsRes.topk_mean_score || conceptsRes.mean_score || []).forEach((item) => {
+                if (item?.concept_id) {
+                    scoreMap.set(item.concept_id, typeof item.prob === "number" ? item.prob : 0);
+                }
+            });
+
+            // Nếu có positive_prediction, hiển thị các concept đạt ngưỡng này
+            if (positiveSet.size > 0) {
+                const list: DisplayConcept[] = [];
+                positiveSet.forEach((cid) => {
+                    const vocab = CONCEPT_VOCAB_MAP[cid];
+                    const prob = scoreMap.get(cid) ?? 0.8;
+                    list.push({
+                        id: cid,
+                        rawId: cid,
+                        name: vocab?.concept_name || cid,
+                        targetArt: vocab?.target_art,
+                        visualDescription: vocab?.visual_description,
+                        confidence: prob,
+                        isPositive: true,
+                    });
+                });
+                return list.sort((a, b) => b.confidence - a.confidence);
+            }
+
+            // Nếu positive_prediction rỗng (chưa vượt ngưỡng cao), hiển thị top concept có điểm số cao nhất
+            if (
+                Array.isArray(conceptsRes.topk_mean_score) &&
+                conceptsRes.topk_mean_score.length > 0
+            ) {
+                const sorted = [...conceptsRes.topk_mean_score]
+                    .filter((item) => item.prob >= 0.1)
+                    .sort((a, b) => b.prob - a.prob)
+                    .slice(0, 4);
+
+                return sorted.map((item) => {
+                    const vocab = CONCEPT_VOCAB_MAP[item.concept_id];
+                    return {
+                        id: item.concept_id,
+                        rawId: item.concept_id,
+                        name: vocab?.concept_name || item.concept_id,
+                        targetArt: vocab?.target_art,
+                        visualDescription: vocab?.visual_description,
+                        confidence: item.prob,
+                        isPositive: false,
+                    };
+                });
+            }
+        }
+
+        // Fallback cấu trúc cũ
+        if (Array.isArray(conceptsRes.predictions)) {
+            return conceptsRes.predictions.map((p, idx) => {
+                const raw = p.concept || "";
+                const match = raw.match(/VC\d+/i);
+                const cid = match ? match[0].toUpperCase() : "";
+                const vocab = cid ? CONCEPT_VOCAB_MAP[cid] : undefined;
+
+                return {
+                    id: cid || `concept-${idx}`,
+                    rawId: cid || raw,
+                    name: vocab?.concept_name || raw,
+                    targetArt: vocab?.target_art,
+                    visualDescription: vocab?.visual_description,
+                    confidence: p.confidence || 0,
+                    isPositive: true,
+                };
+            });
         }
 
         return [];
     }, [analysis]);
 
-    // 2. Lấy danh sách frame từ kết quả processed (Roboflow Object & Clothing)
+    // 3. LẤY DANH SÁCH FRAME TỪ KẾT QUẢ PROCESSED (OBJECTS & CLOTHING)
+    // Hỗ trợ cả res.objects và res.object (từ metadata.json lưu trữ)
     const frames = useMemo<FrameItem[]>(() => {
-        const res = analysis.results as Record<string, unknown> | undefined;
-        const objects = res?.objects as
+        const res = (analysis?.results || {}) as Record<string, unknown>;
+        const objects = (res.objects || res.object) as
             | { frames?: FrameItem[]; frames_analyzed?: number }
             | undefined;
 
@@ -119,11 +382,10 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
         return [];
     }, [analysis]);
 
-    // 3. Thống kê các đối tượng phát hiện được và số frame chứa từng đối tượng
+    // 4. THỐNG KÊ CÁC ĐỐI TƯỢNG PHÁT HIỆN ĐƯỢC VÀ SỐ FRAME CHỨA TỪNG ĐỐI TƯỢNG
     const detectedClassesStats = useMemo<DetectedClassStats[]>(() => {
         const statsMap = new Map<string, DetectedClassStats>();
 
-        // Duyệt qua tất cả frame để gom nhóm theo class
         frames.forEach((frame) => {
             const frameIdx = frame.frame_index;
 
@@ -174,7 +436,6 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
             });
         });
 
-        // Bổ sung frameCount dựa vào số lượng index duy nhất
         const list: DetectedClassStats[] = [];
         statsMap.forEach((val) => {
             val.frameCount = val.frameIndices.size;
@@ -182,7 +443,9 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
         });
 
         // Sắp xếp: đối tượng xuất hiện ở nhiều frame nhất lên đầu
-        return list.sort((a, b) => b.frameCount - a.frameCount || b.totalOccurrences - a.totalOccurrences);
+        return list.sort(
+            (a, b) => b.frameCount - a.frameCount || b.totalOccurrences - a.totalOccurrences,
+        );
     }, [frames]);
 
     // State bộ lọc và Modal
@@ -213,9 +476,15 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
             return frames.filter((f) => getFrameDetectionCount(f) > 0);
         }
         return frames;
-    }, [frames, selectedClassFilter, filterOnlyDetections, frameContainsClass, getFrameDetectionCount]);
+    }, [
+        frames,
+        selectedClassFilter,
+        filterOnlyDetections,
+        frameContainsClass,
+        getFrameDetectionCount,
+    ]);
 
-    // Frame đang được phóng to
+    // Frame đang được phóng to trong Lightbox
     const activeFrame = useMemo(() => {
         if (selectedFrameIndex === null) return null;
         return displayedFrames[selectedFrameIndex] || null;
@@ -231,9 +500,7 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
 
     const handleNext = useCallback(() => {
         if (selectedFrameIndex === null || displayedFrames.length === 0) return;
-        setSelectedFrameIndex((prev) =>
-            prev === null ? 0 : (prev + 1) % displayedFrames.length,
-        );
+        setSelectedFrameIndex((prev) => (prev === null ? 0 : (prev + 1) % displayedFrames.length));
     }, [selectedFrameIndex, displayedFrames.length]);
 
     // Đóng khi ấn ESC và hỗ trợ phím mũi tên
@@ -254,25 +521,48 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [selectedFrameIndex, handlePrev, handleNext]);
 
-    // YÊU CẦU: Chỉ hiện gallery khi mảng prediction của concepts không rỗng
-    if (!conceptPredictions || conceptPredictions.length === 0) {
+    // Kiểm tra tính hợp lệ: nếu không có bất kỳ kết quả nào từ 3 mô hình thì ẩn
+    const hasAnyResults = Boolean(
+        audioInfo || visualInfo || conceptPredictions.length > 0 || frames.length > 0,
+    );
+    if (!hasAnyResults) {
         return null;
-    }
-
-    // Nếu không có frame nào từ processed
-    if (!frames || frames.length === 0) {
-        return (
-            <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-                Đã có dự đoán mô hình ({conceptPredictions.length} concepts) nhưng chưa tải được danh sách ảnh processed.
-            </div>
-        );
     }
 
     const framesWithDetectionsCount = frames.filter((f) => getFrameDetectionCount(f) > 0).length;
 
     return (
         <div className="space-y-3.5">
-            {/* 1. KHU VỰC THỐNG KÊ CÁC ĐỐI TƯỢNG PHÁT HIỆN ĐƯỢC & SỐ FRAME CHỨA ĐỐI TƯỢNG */}
+            {/* 1. THẺ ÂM THANH NHẬN DIỆN (AUDIO RECOGNITION SUMMARY) */}
+            {audioInfo && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/5 border border-primary/20 px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2 text-foreground font-medium">
+                        <Volume2 className="h-4 w-4 text-primary shrink-0" />
+                        <span>Âm thanh nhận diện:</span>
+                        <span className="font-semibold text-primary">{audioInfo.displayName}</span>
+                    </div>
+                    <Badge variant="secondary" className="font-mono text-[11px] px-2 py-0.5">
+                        Độ tin cậy: {Math.round(audioInfo.confidence * 100)}%
+                    </Badge>
+                </div>
+            )}
+
+            {visualInfo && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-500/5 border border-amber-500/20 px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2 text-foreground font-medium">
+                        <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+                        <span>Thể loại qua hình ảnh:</span>
+                        <span className="font-semibold text-amber-600 dark:text-amber-400">
+                            {visualInfo.displayName}
+                        </span>
+                    </div>
+                    <Badge variant="secondary" className="font-mono text-[11px] px-2 py-0.5">
+                        Độ tin cậy: {Math.round(visualInfo.confidence * 100)}%
+                    </Badge>
+                </div>
+            )}
+
+            {/* 2. KHU VỰC THỐNG KÊ CÁC ĐỐI TƯỢNG PHÁT HIỆN ĐƯỢC & SỐ FRAME CHỨA ĐỐI TƯỢNG */}
             <div className="rounded-xl bg-card border border-border/80 p-3 shadow-2xs space-y-2.5">
                 <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -304,12 +594,13 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
                                         }
                                         setSelectedFrameIndex(null);
                                     }}
-                                    className={`group flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition-all text-left cursor-pointer ${isSelected
-                                        ? "bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/30"
-                                        : isClothing
-                                            ? "bg-emerald-50/70 text-emerald-900 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800"
-                                            : "bg-rose-50/70 text-rose-900 border-rose-200 hover:bg-rose-100 hover:border-rose-300 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-800"
-                                        }`}
+                                    className={`group flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition-all text-left cursor-pointer ${
+                                        isSelected
+                                            ? "bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/30"
+                                            : isClothing
+                                              ? "bg-emerald-50/70 text-emerald-900 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800"
+                                              : "bg-rose-50/70 text-rose-900 border-rose-200 hover:bg-rose-100 hover:border-rose-300 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-800"
+                                    }`}
                                     title={`Lọc xem ${stat.frameCount} frame chứa "${stat.displayName}"`}
                                 >
                                     <div className="flex items-center gap-1">
@@ -323,12 +614,13 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
 
                                     {/* Số frame chứa đối tượng */}
                                     <span
-                                        className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold ${isSelected
-                                            ? "bg-white/20 text-white"
-                                            : isClothing
-                                                ? "bg-emerald-200/60 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-100"
-                                                : "bg-rose-200/60 text-rose-950 dark:bg-rose-800 dark:text-rose-100"
-                                            }`}
+                                        className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold ${
+                                            isSelected
+                                                ? "bg-white/20 text-white"
+                                                : isClothing
+                                                  ? "bg-emerald-200/60 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-100"
+                                                  : "bg-rose-200/60 text-rose-950 dark:bg-rose-800 dark:text-rose-100"
+                                        }`}
                                     >
                                         {stat.frameCount}/{frames.length} frames
                                     </span>
@@ -343,30 +635,66 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
                 )}
             </div>
 
-            {/* 2. DỰ ĐOÁN CONCEPT VĂN HÓA NGHỆ THUẬT (Mô hình DINOv2 Concept Classifier) */}
-            <div className="rounded-xl bg-muted/40 p-2.5 border border-border/60">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span>Khái niệm nghệ thuật biểu diễn liên quan ({conceptPredictions.length}):</span>
+            {/* 3. DỰ ĐOÁN KHÁI NIỆM NGHỆ THUẬT BIỂU DIỄN (DINOv2 CONCEPT CLASSIFIER) */}
+            <div className="rounded-xl bg-muted/40 p-2.5 border border-border/60 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        <span>
+                            Khái niệm nghệ thuật biểu diễn liên quan ({conceptPredictions.length}):
+                        </span>
+                    </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                    {conceptPredictions.map((p, idx) => (
-                        <span
-                            key={idx}
-                            className="inline-flex items-center w-full gap-1 rounded-lg bg-background border px-2 py-0.5 text-xs font-medium text-foreground shadow-2xs"
-                        >
-                            <Tag className="h-3 w-3 aspect-square text-primary" />
-                            <span className="font-semibold w-full">{p.concept}</span>
-                            <span className="text-[11px] text-muted-foreground">
-                                ({Math.round(p.confidence * 100)}%)
-                            </span>
-                        </span>
-                    ))}
-                </div>
+                {conceptPredictions.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                        {conceptPredictions.map((p) => (
+                            <div
+                                key={p.id}
+                                className="flex flex-col gap-1 rounded-lg bg-background border border-border/80 p-2 text-xs text-foreground shadow-2xs hover:border-primary/50 transition-colors"
+                            >
+                                <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Tag className="h-3.5 w-3.5 text-primary shrink-0" />
+                                        <span className="font-semibold truncate" title={p.name}>
+                                            {p.name}
+                                        </span>
+                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                            ({p.rawId})
+                                        </span>
+                                    </div>
+                                    <span className="font-mono text-[11px] font-bold text-primary shrink-0">
+                                        {Math.round(p.confidence * 100)}%
+                                    </span>
+                                </div>
+
+                                {p.targetArt && (
+                                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                        <span className="text-foreground/70 font-medium">
+                                            Nghệ thuật:
+                                        </span>
+                                        <span className="text-primary font-medium">
+                                            {p.targetArt}
+                                        </span>
+                                    </div>
+                                )}
+
+                                {p.visualDescription && (
+                                    <p className="text-[11px] text-muted-foreground/80 line-clamp-2 leading-relaxed">
+                                        {p.visualDescription}
+                                    </p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-xs text-muted-foreground italic">
+                        Chưa phát hiện khái niệm bối cảnh nghệ thuật đặc thù vượt ngưỡng tin cậy.
+                    </p>
+                )}
             </div>
 
-            {/* 3. DẢI ẢNH PROCESSED (GALLERY MINI) */}
+            {/* 4. DẢI ẢNH PROCESSED (GALLERY MINI) */}
             <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-0.5">
                     <div className="flex items-center gap-2">
@@ -405,7 +733,11 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
 
                     <div className="flex items-center gap-1">
                         <Button
-                            variant={!selectedClassFilter && !filterOnlyDetections ? "secondary" : "ghost"}
+                            variant={
+                                !selectedClassFilter && !filterOnlyDetections
+                                    ? "secondary"
+                                    : "ghost"
+                            }
                             size="sm"
                             className="h-6 px-2 text-[11px]"
                             onClick={() => {
@@ -446,10 +778,11 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
                                     key={frame.frame_index ?? index}
                                     type="button"
                                     onClick={() => setSelectedFrameIndex(index)}
-                                    className={`group relative shrink-0 w-36 aspect-video rounded-lg overflow-hidden border bg-black/5 transition-all text-left cursor-pointer shadow-2xs hover:shadow-md focus:outline-hidden focus:ring-2 focus:ring-primary/40 ${matchesFilter && selectedClassFilter
-                                        ? "border-primary ring-1 ring-primary/40"
-                                        : "border-border hover:border-primary/80"
-                                        }`}
+                                    className={`group relative shrink-0 w-36 aspect-video rounded-lg overflow-hidden border bg-black/5 transition-all text-left cursor-pointer shadow-2xs hover:shadow-md focus:outline-hidden focus:ring-2 focus:ring-primary/40 ${
+                                        matchesFilter && selectedClassFilter
+                                            ? "border-primary ring-1 ring-primary/40"
+                                            : "border-border hover:border-primary/80"
+                                    }`}
                                     title={`Khung hình #${frame.frame_index} - Bấm để phóng to`}
                                 >
                                     <img
@@ -486,7 +819,7 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
                 )}
             </div>
 
-            {/* 4. MODAL PHÓNG TO ẢNH EVIDENCE (LIGHTBOX) */}
+            {/* 5. MODAL PHÓNG TO ẢNH EVIDENCE (LIGHTBOX) */}
             {activeFrame && selectedFrameIndex !== null && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200"
@@ -573,48 +906,54 @@ export function EvidenceGallery({ analysis, videoId: propVideoId }: EvidenceGall
 
                             {/* Detections pills */}
                             <div className="flex flex-wrap gap-1.5">
-                                {activeFrame.detections?.clothing?.map((det: DetectionItem, idx: number) => {
-                                    const isHighlighted = selectedClassFilter === det.class;
-                                    return (
-                                        <span
-                                            key={`cloth-${idx}`}
-                                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-all ${isHighlighted
-                                                ? "bg-emerald-600 text-white font-semibold ring-2 ring-emerald-400"
-                                                : "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
+                                {activeFrame.detections?.clothing?.map(
+                                    (det: DetectionItem, idx: number) => {
+                                        const isHighlighted = selectedClassFilter === det.class;
+                                        return (
+                                            <span
+                                                key={`cloth-${idx}`}
+                                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-all ${
+                                                    isHighlighted
+                                                        ? "bg-emerald-600 text-white font-semibold ring-2 ring-emerald-400"
+                                                        : "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
                                                 }`}
-                                        >
-                                            <Shirt className="h-3 w-3" />
-                                            <span>{formatClassName(det.class)}</span>
-                                            <span className="font-mono text-[11px] opacity-75">
-                                                {Math.round(det.confidence * 100)}%
-                                            </span>
-                                        </span>
-                                    );
-                                })}
-
-                                {activeFrame.detections?.objects?.map((det: DetectionItem, idx: number) => {
-                                    const isHighlighted = selectedClassFilter === det.class;
-                                    return (
-                                        <span
-                                            key={`obj-${idx}`}
-                                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-all ${isHighlighted
-                                                ? "bg-rose-600 text-white font-semibold ring-2 ring-rose-400"
-                                                : "bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300"
-                                                }`}
-                                        >
-                                            <Music className="h-3 w-3" />
-                                            <span>{formatClassName(det.class)}</span>
-                                            <span className="font-mono text-[11px] opacity-75">
-                                                {Math.round(det.confidence * 100)}%
-                                            </span>
-                                            {det.has_mask && (
-                                                <span className="text-[10px] bg-rose-200/60 dark:bg-rose-900 px-1 rounded">
-                                                    mask
+                                            >
+                                                <Shirt className="h-3 w-3" />
+                                                <span>{formatClassName(det.class)}</span>
+                                                <span className="font-mono text-[11px] opacity-75">
+                                                    {Math.round(det.confidence * 100)}%
                                                 </span>
-                                            )}
-                                        </span>
-                                    );
-                                })}
+                                            </span>
+                                        );
+                                    },
+                                )}
+
+                                {activeFrame.detections?.objects?.map(
+                                    (det: DetectionItem, idx: number) => {
+                                        const isHighlighted = selectedClassFilter === det.class;
+                                        return (
+                                            <span
+                                                key={`obj-${idx}`}
+                                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-all ${
+                                                    isHighlighted
+                                                        ? "bg-rose-600 text-white font-semibold ring-2 ring-rose-400"
+                                                        : "bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300"
+                                                }`}
+                                            >
+                                                <Music className="h-3 w-3" />
+                                                <span>{formatClassName(det.class)}</span>
+                                                <span className="font-mono text-[11px] opacity-75">
+                                                    {Math.round(det.confidence * 100)}%
+                                                </span>
+                                                {det.has_mask && (
+                                                    <span className="text-[10px] bg-rose-200/60 dark:bg-rose-900 px-1 rounded">
+                                                        mask
+                                                    </span>
+                                                )}
+                                            </span>
+                                        );
+                                    },
+                                )}
 
                                 {(!activeFrame.detections?.clothing ||
                                     activeFrame.detections.clothing.length === 0) &&

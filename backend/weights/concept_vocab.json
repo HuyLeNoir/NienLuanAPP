@@ -82,11 +82,5 @@
         "concept_name": "Trong Đền thờ",
         "visual_description": "Xuất hiện khung cảnh bên trong một đền thờ, đình, đặc trưng bởi các trụ cột tròn lớn.",
         "target_art": "Hát Xoan"
-    },
-    {
-        "concept_id": "VC15",
-        "concept_name": "Múa trước bàn thờ",
-        "visual_description": "Có xuất hiện bàn thờ đi kèm với ly hương. Bối cảnh phù hợp với Hát Xoan, vốn dùng để dâng lên Vua Hùng",
-        "target_art": "Hát Xoan"
     }
 ]

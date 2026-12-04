@@ -32,26 +32,46 @@ export interface ConceptPrediction {
     confidence: number;
 }
 
+export interface ConceptScoreItem {
+    concept_id: string;
+    prob: number;
+}
+
 export interface ConceptsResult {
+    positive_prediction?: string[];
+    mean_score?: ConceptScoreItem[];
+    topk_mean_score?: ConceptScoreItem[];
     predictions?: ConceptPrediction[];
     threshold?: number;
+}
+
+export interface AudioScoreItem {
+    label: string;
+    confidence: number;
 }
 
 export interface AudioResult {
     predicted_class_index?: number;
     predicted_class_name?: string;
     confidence?: number;
-    mean_probabilities?: number[];
-    total_segments?: number;
+    result?: AudioScoreItem[] | Record<string, number> | Record<string, unknown>;
+}
+
+export interface VisualClassifierResult {
+    pred_idx?: number;
+    pred_label?: string;
+    confidence?: number;
+    mean_preds?: number[];
 }
 
 export interface VideoAnalysisResult {
     video_id: string;
     results: {
         audio?: AudioResult | Record<string, unknown>;
+        visual_classifier?: VisualClassifierResult | Record<string, unknown>;
         objects?: ObjectsResult | Record<string, unknown>;
+        object?: ObjectsResult | Record<string, unknown>;
         concepts?: ConceptsResult | Record<string, unknown>;
         [key: string]: unknown;
     };
 }
-

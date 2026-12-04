@@ -116,7 +116,7 @@ function MessageBubble({
     message: Message;
     onRetry: (videoId: string) => void;
     isAnalyzing: (videoId: string) => boolean;
-    raw_json: Boolean;
+    raw_json: boolean;
 }) {
     const isUser = message.role === "user";
 
@@ -126,7 +126,7 @@ function MessageBubble({
             <div
                 className={cn(
                     "flex size-8 shrink-0 items-center justify-center rounded-full text-white",
-                    isUser ? "bg-primary" : "bg-muted border border-border text-foreground"
+                    isUser ? "bg-primary" : "bg-muted border border-border text-foreground",
                 )}
             >
                 {isUser ? <User className="size-4" /> : <Bot className="size-4 text-foreground" />}
@@ -136,7 +136,7 @@ function MessageBubble({
             <div
                 className={cn(
                     "max-w-[80%] flex flex-col gap-2",
-                    message.type === "upload-zone" ? "w-full max-w-lg" : ""
+                    message.type === "upload-zone" ? "w-full max-w-lg" : "",
                 )}
             >
                 {message.type === "text" && (
@@ -145,7 +145,7 @@ function MessageBubble({
                             "rounded-2xl px-4 py-2.5 text-sm",
                             isUser
                                 ? "rounded-tr-xs bg-primary text-primary-foreground"
-                                : "rounded-tl-xs bg-muted text-foreground"
+                                : "rounded-tl-xs bg-muted text-foreground",
                         )}
                     >
                         {message.text}
@@ -167,7 +167,7 @@ function MessageBubble({
                             "flex items-start gap-2 rounded-2xl rounded-tl-xs px-4 py-2.5 text-sm",
                             message.text?.includes("thất bại") || message.text?.includes("Lỗi")
                                 ? "bg-destructive/10 text-destructive"
-                                : "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
+                                : "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300",
                         )}
                     >
                         {message.text?.includes("thất bại") || message.text?.includes("Lỗi") ? (
@@ -203,7 +203,7 @@ function MessageBubble({
                             </div>
                             <div>
                                 <CardTitle className="text-sm normal-case tracking-normal">
-                                    Kết quả phân tích thô
+                                    Kết quả phân tích thô video_id: {message.videoId}
                                 </CardTitle>
                                 <CardDescription>
                                     Ba mô hình đã tổng hợp kết quả từ video
@@ -217,14 +217,16 @@ function MessageBubble({
                                 videoId={message.videoId}
                             />
 
-                            {raw_json && <div>
-                                <p className="mb-1 text-xs font-medium text-muted-foreground">
-                                    Dữ liệu JSON thô:
-                                </p>
-                                <pre className="max-h-72 overflow-auto rounded-xl bg-muted/60 p-4 text-xs leading-relaxed font-mono">
-                                    {JSON.stringify(message.analysis.results, null, 2)}
-                                </pre>
-                            </div>}
+                            {raw_json && (
+                                <div>
+                                    <p className="mb-1 text-xs font-medium text-muted-foreground">
+                                        Dữ liệu JSON thô:
+                                    </p>
+                                    <pre className="max-h-72 overflow-auto rounded-xl bg-muted/60 p-4 text-xs leading-relaxed font-mono">
+                                        {JSON.stringify(message.analysis.results, null, 2)}
+                                    </pre>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 )}
@@ -259,7 +261,7 @@ export default function HomePage() {
     const [options, setOptions] = useState<Options>({
         frame_count: 10,
         threshold: 0.7,
-        raw_json: false
+        raw_json: false,
     });
 
     // Lịch sử video
@@ -428,23 +430,26 @@ export default function HomePage() {
         ]);
 
         try {
-            const meta = await fetchProcessedMetadataApi(video.id) as {
+            const meta = (await fetchProcessedMetadataApi(video.id)) as {
                 video_id?: string;
                 object?: {
                     frames_analyzed?: number;
                     counts?: Record<string, number>;
                     frames?: unknown[];
-                }
+                };
                 audio?: Record<string, unknown>;
-                concepts?: { predictions: { concept: string; confidence: number }[]; threshold?: number };
+                visual_classifier?: Record<string, unknown>;
+                concepts?: Record<string, unknown>;
             };
 
             const analysis: VideoAnalysisResult = {
                 video_id: video.id,
                 results: {
                     audio: meta.audio ?? {},
+                    visual_classifier: meta.visual_classifier ?? {},
                     objects: meta.object ?? {},
-                    concepts: meta.concepts ?? { predictions: [], threshold: 0.7 },
+                    object: meta.object ?? {},
+                    concepts: meta.concepts ?? {},
                 },
             };
 
@@ -515,7 +520,9 @@ export default function HomePage() {
                         <div className="flex items-center gap-2">
                             <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1">
                                 <span className="size-2 rounded-full bg-emerald-500" />
-                                <span className="text-xs font-medium text-muted-foreground">Online</span>
+                                <span className="text-xs font-medium text-muted-foreground">
+                                    Online
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -610,7 +617,7 @@ export default function HomePage() {
                                                                         "size-3.5 shrink-0",
                                                                         isActive
                                                                             ? "text-primary"
-                                                                            : "text-muted-foreground"
+                                                                            : "text-muted-foreground",
                                                                     )}
                                                                 />
                                                                 <span className="font-medium truncate flex-1">
@@ -622,7 +629,7 @@ export default function HomePage() {
                                                                 {video.duration_seconds > 0 && (
                                                                     <span>
                                                                         {formatSeconds(
-                                                                            video.duration_seconds
+                                                                            video.duration_seconds,
                                                                         )}
                                                                     </span>
                                                                 )}
@@ -671,7 +678,7 @@ export default function HomePage() {
                                             const videoMessage = messages.find(
                                                 (candidate) =>
                                                     candidate.type === "video" &&
-                                                    candidate.video?.id === videoId
+                                                    candidate.video?.id === videoId,
                                             );
                                             if (videoMessage?.video)
                                                 void runAnalysis(videoMessage.video, options);
@@ -765,8 +772,7 @@ export default function HomePage() {
                                     onValueChange={(value) =>
                                         setOptions((prev) => ({
                                             ...prev,
-                                            threshold:
-                                                typeof value === "number" ? value : value[0],
+                                            threshold: typeof value === "number" ? value : value[0],
                                         }))
                                     }
                                     min={0}
@@ -775,8 +781,14 @@ export default function HomePage() {
                                     className="w-full"
                                 />
                             </div>
-                            <div >
-                                <Switch id="raw-json" checked={Boolean(options.raw_json)} onCheckedChange={(checked) => setOptions(prev => ({ ...prev, raw_json: checked }))} />
+                            <div>
+                                <Switch
+                                    id="raw-json"
+                                    checked={Boolean(options.raw_json)}
+                                    onCheckedChange={(checked) =>
+                                        setOptions((prev) => ({ ...prev, raw_json: checked }))
+                                    }
+                                />
                                 <Label htmlFor="raw-json">Hiển thị raw JSON</Label>
                             </div>
                         </div>

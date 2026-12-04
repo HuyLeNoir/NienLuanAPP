@@ -2,206 +2,143 @@
 import json
 import os
 import re
+from collections.abc import Mapping, Sequence
 from dotenv import load_dotenv
 from shutil import which
 from pathlib import Path
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 import cv2
+import threading
 import numpy as np
 from PIL import Image
+from transformers import AutoModel
 from pycocotools import mask as mask_utils
 from app.config import WEIGHTS_DIR
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torchaudio as ta
+from torchvision import transforms
+from torchvision.models import resnet18
+
+VISUAL_LABELS = (
+    "DonCaTaiTu",
+    "HatXoan",
+    "NhaNhacCungDinhHue",
+    "CongChiengTayNguyen",
+    "QuanHoBacNinh",
+    "CaTru",
+)
 
 
-# class VideoInferencePipeline:
-#     def __init__(self) -> None:
-#         self.device = os.getenv("AI_DEVICE", "cuda" if self._cuda_available() else "cpu")
-#         self._loaded = False
-#         self._ffmpeg_dll_handle = None
+def _build_label_maps(
+    labels: Sequence[str] | Mapping[int | str, str],
+) -> tuple[dict[str, int], dict[int, str]]:
+    if isinstance(labels, Mapping):
+        idx2label: dict[int, str] = {}
+        for raw_index, label in labels.items():
+            if isinstance(raw_index, bool) or not isinstance(raw_index, (int, str)):
+                raise TypeError(f"Chỉ số nhãn phải là số nguyên: {raw_index!r}")
+            try:
+                index = int(raw_index)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Chỉ số nhãn không hợp lệ: {raw_index!r}") from exc
+            if index in idx2label:
+                raise ValueError(f"Chỉ số nhãn bị trùng sau chuẩn hóa: {index}")
+            idx2label[index] = label
+    elif isinstance(labels, Sequence) and not isinstance(labels, (str, bytes)):
+        idx2label = dict(enumerate(labels))
+    else:
+        raise TypeError("Danh sách nhãn phải là sequence hoặc mapping từ index sang label")
 
-#     @staticmethod
-#     def _cuda_available() -> bool:
-#         try:
-#             import torch
-#             return torch.cuda.is_available()
-#         except ImportError:
-#             return False
+    if not idx2label or set(idx2label) != set(range(len(idx2label))):
+        raise ValueError("Index nhãn phải liên tục và bắt đầu từ 0")
+    if any(not isinstance(label, str) or not label.strip() for label in idx2label.values()):
+        raise ValueError("Tên nhãn phải là chuỗi không rỗng")
+    if len(set(idx2label.values())) != len(idx2label):
+        raise ValueError("Tên nhãn không được trùng lặp")
 
-#     def _load_models(self) -> None:
-#         if self._loaded:
-#             return
-#         import torch
-#         import torch.nn as nn
-#         import torch.nn.functional as F
-#         import torchaudio
-#         from torchvision import transforms
-#         from torchvision.models import resnet18
+    label2idx = {label: index for index, label in idx2label.items()}
+    return label2idx, idx2label
 
-#         audio_path = Path(os.getenv("AUDIO_CHECKPOINT", str(WEIGHTS_DIR / "audio_resnet18_checkpoint.pth")))
-#         concept_path = Path(os.getenv("CONCEPT_CHECKPOINT", str(WEIGHTS_DIR / "classifier.pth")))
-#         vocab_path = Path(os.getenv("CONCEPT_VOCAB", str(WEIGHTS_DIR / "concept_vocab.json")))
-#         missing = [str(path) for path in (audio_path, concept_path, vocab_path) if not path.is_file()]
-#         if missing:
-#             raise RuntimeError("Thiếu file mô hình: " + ", ".join(missing))
 
-#         class AudioResNet18(nn.Module):
-#             def __init__(self, class_count: int):
-#                 super().__init__()
-#                 self.backbone = resnet18(weights=None)
-#                 self.backbone.fc = nn.Linear(self.backbone.fc.in_features, class_count)
+VISUAL_LABEL2IDX, VISUAL_IDX2LABEL = _build_label_maps(VISUAL_LABELS)
 
-#             def forward(self, value):
-#                 if value.shape[1] == 1:
-#                     value = value.repeat(1, 3, 1, 1)
-#                 return self.backbone(value)
 
-#         class ConceptClassifier(nn.Module):
-#             def __init__(self, class_count: int):
-#                 super().__init__()
-#                 self.backbone = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14").eval()
-#                 for parameter in self.backbone.parameters():
-#                     parameter.requires_grad = False
-#                 self.classifier = nn.Linear(self.backbone.num_features, class_count)
+class AudioScoreMetadata(TypedDict):
+    label: str
+    confidence: float
 
-#             def forward(self, value):
-#                 with torch.no_grad():
-#                     value = self.backbone(value)
-#                 return self.classifier(value)
 
-#         self.torch = torch
-#         self.functional = F
-#         self.torchaudio = torchaudio
-#         self.device = torch.device(self.device)
-#         audio_checkpoint = torch.load(audio_path, map_location="cpu", weights_only=False)
-#         self.audio_labels = audio_checkpoint["idx_to_label"]
-#         self.audio_model = AudioResNet18(len(audio_checkpoint["label_to_idx"]))
-#         self.audio_model.load_state_dict(audio_checkpoint["state_dict"])
-#         self.audio_model.to(self.device).eval()
-#         with vocab_path.open(encoding="utf-8") as file:
-#             self.concepts = json.load(file)
-#         self.concept_vocab = [item["concept_id"] for item in self.concepts]
-#         self.concept_model = ConceptClassifier(len(self.concept_vocab))
-#         self.concept_model.classifier.load_state_dict(torch.load(concept_path, map_location="cpu", weights_only=True))
-#         self.concept_model.to(self.device).eval()
-#         self.image_transform = transforms.Compose([
-#             transforms.Resize((224, 224)), transforms.ToTensor(),
-#             transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
-#         ])
-#         self._loaded = True
+class AudioMetadata(TypedDict):
+    predicted_class_index: int
+    predicted_class_name: str
+    confidence: float
+    result: list[AudioScoreMetadata]
 
-#     @staticmethod
-#     def _extract_frames(video_path: Path, count: int = 20) -> list[np.ndarray]:
-#         capture = cv2.VideoCapture(str(video_path))
-#         if not capture.isOpened():
-#             raise RuntimeError("Không thể mở video để trích xuất frame")
-#         try:
-#             total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-#             if total < 1:
-#                 raise RuntimeError("Video không có frame hợp lệ")
-#             start, end = int(total * 0.1), int(total * 0.9)
-#             if end <= start:
-#                 start, end = 0, total - 1
-#             frames = []
-#             for index in np.linspace(start, end, num=min(count, max(end - start + 1, 1)), dtype=int):
-#                 capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
-#                 ok, frame = capture.read()
-#                 if ok and frame is not None:
-#                     frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-#             if not frames:
-#                 raise RuntimeError("Không thể đọc frame từ video")
-#             return frames
-#         finally:
-#             capture.release()
 
-#     def _infer_audio(self, path: Path) -> dict[str, Any]:
-#         torch, ta = self.torch, self.torchaudio
-#         dll_directory = os.getenv("FFMPEG_DLL_DIR")
-#         if not dll_directory and os.name == "nt":
-#             # PATH may still point to a static/essentials ffmpeg.exe while the
-#             # full-shared build is installed elsewhere. Prefer the bin folder
-#             # that actually contains FFmpeg's shared libraries.
-#             path_dirs = [Path(item.strip('"')) for item in os.environ.get("PATH", "").split(os.pathsep) if item]
-#             dll_directory = next(
-#                 (str(folder) for folder in path_dirs if any(folder.glob("avcodec-*.dll"))),
-#                 None,
-#             )
-#             if not dll_directory:
-#                 ffmpeg_executable = Path(which(os.getenv("FFMPEG_PATH", "ffmpeg")) or "")
-#                 if ffmpeg_executable.is_file() and any(ffmpeg_executable.parent.glob("avcodec-*.dll")):
-#                     dll_directory = str(ffmpeg_executable.parent)
-#         try:
-#             if dll_directory and os.name == "nt" and hasattr(os, "add_dll_directory") and self._ffmpeg_dll_handle is None:
-#                 # Keep the handle alive: deleting it immediately removes the DLL search path.
-#                 self._ffmpeg_dll_handle = os.add_dll_directory(dll_directory)
-#             waveform, sample_rate = ta.load(str(path))
-#         except Exception as exc:
-#             raise RuntimeError(f"Không thể đọc audio/video bằng torchaudio. Đảm bảo thư mục bin của FFmpeg full-shared có trong PATH hoặc đặt FFMPEG_DLL_DIR: {exc}") from exc
-#         if sample_rate != 16000:
-#             waveform = ta.functional.resample(waveform, sample_rate, 16000)
-#         if waveform.shape[0] > 1:
-#             waveform = waveform.mean(dim=0, keepdim=True)
-#         sample_rate = 16000
-#         mel_transform = ta.transforms.MelSpectrogram(sample_rate=16000, n_fft=512, win_length=400, hop_length=160, n_mels=88)
-#         db_transform = ta.transforms.AmplitudeToDB()
-#         chunk_size, hop = 10 * sample_rate, 5 * sample_rate
-#         if waveform.shape[1] < chunk_size:
-#             chunk_size, hop = waveform.shape[1], waveform.shape[1]
-#         probabilities, segments = [], []
-#         for start in range(0, waveform.shape[1], max(hop, 1)):
-#             end = min(start + chunk_size, waveform.shape[1])
-#             if end - start < sample_rate:
-#                 break
-#             mel = db_transform(mel_transform(waveform[:, start:end])).unsqueeze(0).to(self.device)
-#             with torch.inference_mode():
-#                 probs = torch.softmax(self.audio_model(mel), dim=1).cpu().numpy()[0]
-#             probabilities.append(probs)
-#             segments.append({"start_time": round(start / sample_rate, 2), "end_time": round(end / sample_rate, 2), "probabilities": probs.tolist()})
-#             if end == waveform.shape[1]:
-#                 break
-#         if not probabilities:
-#             raise RuntimeError("Audio trong video quá ngắn để phân tích")
-#         mean = np.mean(probabilities, axis=0)
-#         index = int(np.argmax(mean))
-#         return {"predicted_class_index": index, "predicted_class_name": self.audio_labels[index], "confidence": float(mean[index]), "mean_probabilities": mean.tolist(), "total_segments": len(segments)}
+class VisualClassifierMetadata(TypedDict):
+    pred_idx: int
+    pred_label: str
+    confidence: float
+    mean_preds: list[float]
 
-    
-    
-#     def _infer_concepts(self, frames: list[np.ndarray], threshold: float) -> dict[str, Any]:
-#         torch = self.torch
-#         batch = torch.stack([self.image_transform(Image.fromarray(frame)) for frame in frames]).to(self.device)
-#         with torch.inference_mode():
-#             probs = torch.sigmoid(self.concept_model(batch)).cpu()
-#         scores = torch.topk(probs, k=min(3, len(frames)), dim=0).values.mean(dim=0).numpy()
-        
-#         return {"predictions": [{"concept": next((item["visual_description"] for item in self.concepts if item["concept_id"] == self.concept_vocab[i]), "Unknown"), "confidence": float(score)} for i, score in enumerate(scores) if score >= threshold], "threshold": threshold}
 
-#     def _infer_objects(self, frames: list[np.ndarray], threshold: float = 0.5) -> dict[str, Any]:
-#         from inference_sdk import InferenceConfiguration, InferenceHTTPClient
+class ConceptScoreMetadata(TypedDict):
+    concept_id: str
+    prob: float
 
-#         api_key = os.getenv("ROBOFLOW_API_KEY")
-#         workspace = os.getenv("ROBOFLOW_WORKSPACE", "huy-le-2fltn")
-#         workflow = os.getenv("ROBOFLOW_WORKFLOW", "trangphucvadaocu-vtrangphucvadaocu-2-yolov8s-t1-logic")
-#         if not api_key:
-#             raise RuntimeError("Chưa cấu hình ROBOFLOW_API_KEY")
-#         client = InferenceHTTPClient(api_url="https://serverless.roboflow.com", api_key=api_key).configure(
-#             InferenceConfiguration(api_key_transport="header")
-#         )
-#         detections, counts = [], {}
-#         for frame_index, frame in enumerate(frames):
-#             response = client.run_workflow(workspace_name=workspace, workflow_id=workflow, images={"image": frame}, use_cache=True)
-#             result = response[0] if isinstance(response, list) and response else response
-#             container = result.get("predictions", {}) if isinstance(result, dict) else {}
-#             boxes = container.get("predictions", []) if isinstance(container, dict) else container
-#             for box in boxes or []:
-#                 label = box.get("class", "unknown")
-#                 counts[label] = counts.get(label, 0) + 1
-#                 detections.append({"frame_index": frame_index, "class": label, "confidence": float(box.get("confidence", 0))})
-#         return {"counts": counts, "frames_analyzed": len(frames)}
 
-#     def analyze(self, video_path: Path, frame_count=20, threshold=0.7) -> dict[str, Any]:
-#         frames = self._extract_frames(video_path, count=frame_count)
-#         self._load_models()
-#         return {"audio": self._infer_audio(video_path), "objects": self._infer_objects(frames, threshold), "concepts": self._infer_concepts(frames, threshold=threshold)}
+class ConceptMetadata(TypedDict):
+    positive_prediction: list[str]
+    mean_score: list[ConceptScoreMetadata]
+    topk_mean_score: list[ConceptScoreMetadata]
+
+
+DetectionMetadata = TypedDict(
+    "DetectionMetadata",
+    {
+        "class": str,
+        "confidence": float,
+        "bbox": list[int],
+        "has_mask": NotRequired[bool],
+        "mask_error": NotRequired[str],
+        "detection_id": NotRequired[str | int | None],
+    },
+)
+
+
+class FrameDetectionsMetadata(TypedDict):
+    clothing: list[DetectionMetadata]
+    objects: list[DetectionMetadata]
+
+
+class FrameMetadata(TypedDict):
+    frame_index: int
+    image: str
+    detections: FrameDetectionsMetadata
+
+
+class ObjectsMetadata(TypedDict):
+    frames_analyzed: int
+    counts: dict[str, int]
+    frames: list[FrameMetadata]
+
+
+class PersistedVideoMetadata(TypedDict):
+    video_id: str
+    audio: AudioMetadata
+    visual_classifier: VisualClassifierMetadata
+    concepts: ConceptMetadata
+    object: ObjectsMetadata
+
+
+class PipelineAnalysisResult(TypedDict):
+    video_id: str
+    audio: AudioMetadata
+    visual_classifier: VisualClassifierMetadata
+    objects: ObjectsMetadata
+    concepts: ConceptMetadata
 
 
 label2color = {
@@ -228,6 +165,181 @@ label2color = {
     "trong_quan": (139, 0, 0)                    # Đỏ sẫm thân trống quân
 }
 
+class AudioClassifier(nn.Module):
+    """
+    Input : [B, num_layers, hidden]  (đặc trưng đã mean theo thời gian)
+    - Weighted sum các layer của MERT (trọng số học được, softmax)
+    - LayerNorm -> Dropout -> Linear(hidden, num_classes)
+    """
+    def __init__(self, num_layers=7, hidden=768, num_classes=6, dropout=0.1):  # 7 layers thay vì 12
+        super().__init__()
+        self.layer_logits = nn.Parameter(torch.zeros(num_layers))
+        self.norm = nn.LayerNorm(hidden)
+        self.dropout = nn.Dropout(dropout)
+        self.fc = nn.Linear(hidden, num_classes)
+
+    def forward(self, x):
+        w = torch.softmax(self.layer_logits, dim=0)
+        x = (x * w[None, :, None]).sum(dim=1)        # [B, D]
+        return self.fc(self.dropout(self.norm(x)))
+
+class MERTLayerExtractorV0:
+    """Trích xuất hidden states thủ công từ layer 6-12 bằng forward hooks"""
+
+    def __init__(self, mert, layer_indices=range(5, 12)):  # 0-indexed: layer 6-12
+        self.mert = mert
+        self.layer_indices = list(layer_indices)
+        self.hidden_states = {}
+        self.hooks = []
+        self._register_hooks()
+
+    def _hook_fn(self, layer_idx):
+        def hook(module, input, output):
+            hidden = output[0] if isinstance(output, tuple) else output
+            self.hidden_states[layer_idx] = hidden.detach()
+        return hook
+
+    def _register_hooks(self):
+        # Giả định structure: mert.encoder.layer[i]
+        # Nếu MERT dùng tên khác, điều chỉnh ở đây
+        for idx in self.layer_indices:
+            layer = self.mert.encoder.layers[idx]
+            self.hooks.append(layer.register_forward_hook(self._hook_fn(idx)))
+
+    def remove_hooks(self):
+        for hook in self.hooks:
+            hook.remove()
+        self.hooks = []
+
+    @torch.no_grad()
+    def extract(self, wav):
+        """Trả về tensor [B, num_layers, T, D]"""
+        self.hidden_states.clear()
+        _ = self.mert(wav)  # Forward, hooks capture hidden states
+
+        # Kiểm tra đủ layers
+        if len(self.hidden_states) != len(self.layer_indices):
+            raise RuntimeError(
+                f"Chỉ bắt được {len(self.hidden_states)}/{len(self.layer_indices)} layers. "
+                f"Thiếu: {set(self.layer_indices) - set(self.hidden_states.keys())}"
+            )
+
+        # Stack theo thứ tự layer indices
+        hs_list = [self.hidden_states[idx] for idx in self.layer_indices]
+        return torch.stack(hs_list, dim=1)  # [B, L, T, D]
+
+class MERTLayerExtractor:
+    """Trích xuất hidden states của các layer chỉ định bằng forward hook cục bộ.
+
+    Không giữ trạng thái giữa các lần gọi nên an toàn khi nhiều request chạy song song.
+    """
+
+    def __init__(self, mert, layer_indices=range(5, 12)):  # 0-indexed: layer 6-12
+        self.mert = mert
+        self.layer_indices = list(layer_indices)
+        self._lock = threading.Lock() 
+
+    @torch.no_grad()
+    def extract(self, wav):
+        """wav: [B, T] -> tensor [B, num_layers, T', D]"""
+        store: dict[int, torch.Tensor] = {}
+        hooks = []
+
+        def make_hook(idx):
+            def hook(module, inputs, output):
+                hidden = output[0] if isinstance(output, tuple) else output
+                store[idx] = hidden.detach()
+            return hook
+
+        with self._lock:
+            try:
+                for idx in self.layer_indices:
+                    layer = self.mert.encoder.layers[idx]
+                    hooks.append(layer.register_forward_hook(make_hook(idx)))
+                self.mert(wav)
+            finally:
+                for h in hooks:
+                    h.remove()
+
+        missing = set(self.layer_indices) - set(store)
+        if missing:
+            raise RuntimeError(
+                f"Chỉ bắt được {len(store)}/{len(self.layer_indices)} layers. Thiếu: {sorted(missing)}"
+            )
+
+        return torch.stack([store[i] for i in self.layer_indices], dim=1)
+
+class MERTAudioClassifier(nn.Module):
+    """waveform [B, T] -> MERT (đóng băng) -> extract layer 6-12 -> mean theo thời gian -> AudioClassifier -> logits [B, 6]"""
+    def __init__(self, mert_name="m-a-p/MERT-v1-95M",num_classes=6, device='cpu'):
+        super().__init__()
+        self.mert = AutoModel.from_pretrained(mert_name, trust_remote_code=True)
+        for p in self.mert.parameters():
+            p.requires_grad = False
+
+        # Khởi tạo extractor cho layer 6-12
+        self.extractor = MERTLayerExtractor(self.mert, layer_indices=range(5, 12))
+
+        n_layers = 7  # Layer 6-12
+        hidden = self.mert.config.hidden_size
+        self.classifier = AudioClassifier(n_layers, hidden, num_classes)
+        self.to(device).eval()
+
+    @torch.no_grad()
+    def forward(self, wav):
+        hs = self.extractor.extract(wav)           # [B, 7, T, D]
+        hs = hs.mean(dim=2)                        # [B, 7, D]
+        return self.classifier(hs)
+
+    def __del__(self):
+        # Cleanup hooks khi destroy
+        if hasattr(self, 'extractor'):
+            self.extractor.remove_hooks()
+
+class AudioResNet18(nn.Module):
+    def __init__(self, class_count: int):
+        super().__init__()
+        self.backbone = resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, class_count)
+
+    def forward(self, value):
+        if value.shape[1] == 1:
+            value = value.repeat(1, 3, 1, 1)
+        return self.backbone(value)
+
+class DINOv2Extractor(nn.Module):
+    def __init__(self, device='cpu', size='S'):
+        super().__init__()
+        match size:
+            case 'S':
+                self.backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14').eval() # ViT-S/14
+            case 'B':
+                self.backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitb14').eval() # ViT-B/14
+            case 'L':
+                self.backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitl14').eval() # ViT-L/14
+            case _:
+                raise ValueError(f"Unsupported size: {size}")
+        self.backbone.to(device)
+        for param in self.backbone.parameters():
+            param.requires_grad = False
+        dummy = torch.rand(2, 3, 224, 224).to(device)
+        self.output_dim = self.backbone(dummy).shape[-1]
+    def forward(self, x):
+        return self.backbone(x)
+
+class VisualClassifierHead(nn.Module):
+    def __init__(self, num_class, input_dim, dropout=0.1, device=None):
+        super().__init__()
+        if device is None:
+            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = device
+        self.classifier = nn.Sequential(
+            nn.LayerNorm(input_dim),
+            nn.Dropout(dropout),
+            nn.Linear(input_dim, num_class)
+        )
+    def forward(self,x):
+        return self.classifier(x)
 
 class VideoInferencePipeline:
     def __init__(self) -> None:
@@ -238,7 +350,6 @@ class VideoInferencePipeline:
     @staticmethod
     def _cuda_available() -> bool:
         try:
-            import torch
             return torch.cuda.is_available()
         except ImportError:
             return False
@@ -260,62 +371,84 @@ class VideoInferencePipeline:
     def _load_models(self) -> None:
         if self._loaded:
             return
-        import torch
-        import torch.nn as nn
-        import torch.nn.functional as F
-        import torchaudio
-        from torchvision import transforms
-        from torchvision.models import resnet18
-
-        audio_path = Path(os.getenv("AUDIO_CHECKPOINT", str(WEIGHTS_DIR / "audio_resnet18_checkpoint.pth")))
-        concept_path = Path(os.getenv("CONCEPT_CHECKPOINT", str(WEIGHTS_DIR / "classifier.pth")))
+        audio_path = Path(os.getenv("AUDIO_CHECKPOINT", str(WEIGHTS_DIR / "audio_module.pth")))
+        visual_head_path = Path(os.getenv(
+            "VISUAL_HEAD_CHECKPOINT",
+            str(WEIGHTS_DIR / "visual_classifier_head.pth"),
+        ))
+        concept_head_path = Path(os.getenv(
+            "CONCEPT_HEAD_CHECKPOINT",
+            os.getenv("CONCEPT_CHECKPOINT", str(WEIGHTS_DIR / "concept_classifier_head.pth")),
+        ))
         vocab_path = Path(os.getenv("CONCEPT_VOCAB", str(WEIGHTS_DIR / "concept_vocab.json")))
-        missing = [str(path) for path in (audio_path, concept_path, vocab_path) if not path.is_file()]
+        missing = [
+            str(path)
+            for path in (audio_path, visual_head_path, concept_head_path, vocab_path)
+            if not path.is_file()
+        ]
         if missing:
             raise RuntimeError("Thiếu file mô hình: " + ", ".join(missing))
-
-        class AudioResNet18(nn.Module):
-            def __init__(self, class_count: int):
-                super().__init__()
-                self.backbone = resnet18(weights=None)
-                self.backbone.fc = nn.Linear(self.backbone.fc.in_features, class_count)
-
-            def forward(self, value):
-                if value.shape[1] == 1:
-                    value = value.repeat(1, 3, 1, 1)
-                return self.backbone(value)
-
-        class ConceptClassifier(nn.Module):
-            def __init__(self, class_count: int):
-                super().__init__()
-                self.backbone = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14").eval()
-                for parameter in self.backbone.parameters():
-                    parameter.requires_grad = False
-                self.classifier = nn.Linear(self.backbone.num_features, class_count)
-
-            def forward(self, value):
-                with torch.no_grad():
-                    value = self.backbone(value)
-                return self.classifier(value)
-
-        self.torch = torch
-        self.functional = F
-        self.torchaudio = torchaudio
+        
         self.device = torch.device(self.device)
-        audio_checkpoint = torch.load(audio_path, map_location="cpu", weights_only=False)
-        self.audio_labels = audio_checkpoint["idx_to_label"]
-        self.audio_model = AudioResNet18(len(audio_checkpoint["label_to_idx"]))
-        self.audio_model.load_state_dict(audio_checkpoint["state_dict"])
+        
+        audio_module = torch.load(audio_path, map_location="cpu", weights_only=False)
+        self.audio_label2idx, self.audio_idx2label = _build_label_maps(
+            audio_module["idx_to_label"]
+        )
+        checkpoint_label2idx = audio_module.get("label_to_idx")
+        if checkpoint_label2idx is not None:
+            if not isinstance(checkpoint_label2idx, Mapping):
+                raise TypeError("label_to_idx trong audio checkpoint phải là mapping")
+            normalized_label2idx: dict[str, int] = {}
+            for label, index in checkpoint_label2idx.items():
+                if not isinstance(label, str) or not label.strip():
+                    raise TypeError("Tên nhãn trong label_to_idx phải là chuỗi không rỗng")
+                if isinstance(index, bool) or not isinstance(index, int):
+                    raise TypeError(f"Index của nhãn {label!r} phải là số nguyên")
+                normalized_label2idx[label] = index
+            if normalized_label2idx != self.audio_label2idx:
+                raise ValueError("label_to_idx và idx_to_label trong audio checkpoint không khớp")
+
+        self.audio_model = MERTAudioClassifier(
+            num_classes=len(self.audio_idx2label),
+            device=self.device,
+        )
+        self.audio_model.load_state_dict(audio_module["state_dict"])
+        
         self.audio_model.to(self.device).eval()
+        
         with vocab_path.open(encoding="utf-8") as file:
             self.concepts = json.load(file)
-        self.concept_vocab = [item["concept_id"] for item in self.concepts]
-        self.concept_model = ConceptClassifier(len(self.concept_vocab))
-        self.concept_model.classifier.load_state_dict(torch.load(concept_path, map_location="cpu", weights_only=True))
+            
+        self.concept_vocab_id = [item["concept_id"] for item in self.concepts]
+        self.dino_extractor = DINOv2Extractor(device=self.device, size="S").eval()
+        self.visual_label2idx = VISUAL_LABEL2IDX.copy()
+        self.visual_idx2label = VISUAL_IDX2LABEL.copy()
+        self.visual_model = VisualClassifierHead(
+            num_class=len(self.visual_idx2label),
+            input_dim=self.dino_extractor.output_dim,
+        )
+        self.visual_model.load_state_dict(
+            torch.load(visual_head_path, map_location="cpu", weights_only=True)
+        )
+        self.visual_model.to(self.device).eval()
+
+        self.concept_model = VisualClassifierHead(
+            num_class=len(self.concept_vocab_id),
+            input_dim=self.dino_extractor.output_dim,
+        )
+        self.concept_model.load_state_dict(
+            torch.load(concept_head_path, map_location="cpu", weights_only=True)
+        )
         self.concept_model.to(self.device).eval()
         self.image_transform = transforms.Compose([
-            transforms.Resize((224, 224)), transforms.ToTensor(),
-            transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+            transforms.Resize(256),
+            transforms.CenterCrop(224),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225],
+            ),
         ])
         self._loaded = True
 
@@ -343,8 +476,8 @@ class VideoInferencePipeline:
         finally:
             capture.release()
 
-    def _infer_audio(self, path: Path) -> dict[str, Any]:
-        torch, ta = self.torch, self.torchaudio
+    @torch.inference_mode()
+    def _infer_audio(self, path: Path, batch_size: int = 8) -> AudioMetadata:
         dll_directory = os.getenv("FFMPEG_DLL_DIR")
         if not dll_directory and os.name == "nt":
             # PATH may still point to a static/essentials ffmpeg.exe while the
@@ -366,45 +499,99 @@ class VideoInferencePipeline:
             waveform, sample_rate = ta.load(str(path))
         except Exception as exc:
             raise RuntimeError(f"Không thể đọc audio/video bằng torchaudio. Đảm bảo thư mục bin của FFmpeg full-shared có trong PATH hoặc đặt FFMPEG_DLL_DIR: {exc}") from exc
-        if sample_rate != 16000:
-            waveform = ta.functional.resample(waveform, sample_rate, 16000)
-        if waveform.shape[0] > 1:
-            waveform = waveform.mean(dim=0, keepdim=True)
-        sample_rate = 16000
-        mel_transform = ta.transforms.MelSpectrogram(sample_rate=16000, n_fft=512, win_length=400, hop_length=160, n_mels=88)
-        db_transform = ta.transforms.AmplitudeToDB()
-        chunk_size, hop = 10 * sample_rate, 5 * sample_rate
-        if waveform.shape[1] < chunk_size:
-            chunk_size, hop = waveform.shape[1], waveform.shape[1]
-        probabilities, segments = [], []
-        for start in range(0, waveform.shape[1], max(hop, 1)):
-            end = min(start + chunk_size, waveform.shape[1])
-            if end - start < sample_rate:
-                break
-            mel = db_transform(mel_transform(waveform[:, start:end])).unsqueeze(0).to(self.device)
-            with torch.inference_mode():
-                probs = torch.softmax(self.audio_model(mel), dim=1).cpu().numpy()[0]
-            probabilities.append(probs)
-            segments.append({"start_time": round(start / sample_rate, 2), "end_time": round(end / sample_rate, 2), "probabilities": probs.tolist()})
-            if end == waveform.shape[1]:
-                break
-        if not probabilities:
-            raise RuntimeError("Audio trong video quá ngắn để phân tích")
-        mean = np.mean(probabilities, axis=0)
-        index = int(np.argmax(mean))
-        return {"predicted_class_index": index, "predicted_class_name": self.audio_labels[index], "confidence": float(mean[index]), "mean_probabilities": mean.tolist(), "total_segments": len(segments)}
+        target_sr = 24000
+        if sample_rate != target_sr:
+            waveform = ta.functional.resample(waveform, sample_rate, target_sr)
+        # Chuyển về mono dạng 1D tensor [T] để dễ chunking và padding
+        waveform = waveform.mean(dim=0)
 
-    
-    
-    def _infer_concepts(self, frames: list[np.ndarray], threshold: float) -> dict[str, Any]:
-        torch = self.torch
-        batch = torch.stack([self.image_transform(Image.fromarray(frame)) for frame in frames]).to(self.device)
-        with torch.inference_mode():
-            probs = torch.sigmoid(self.concept_model(batch)).cpu()
-        scores = torch.topk(probs, k=min(3, len(frames)), dim=0).values.mean(dim=0).numpy()
-        
-        return {"predictions": [{"concept": next((item["visual_description"] for item in self.concepts if item["concept_id"] == self.concept_vocab[i]), "Unknown"), "confidence": float(score)} for i, score in enumerate(scores) if score >= threshold], "threshold": threshold}
+        segment_samples = 15 * target_sr
+        hop_samples = 10 * target_sr
 
+        total_samples = waveform.shape[0]
+
+        chunks = []
+        #chunking
+        for start in range(0, total_samples, hop_samples):
+            end = min(start + segment_samples, total_samples)
+            chunk = waveform[start:end]
+            # Bỏ phần còn lại nếu dưới 1 giây
+            if chunk.shape[0] < target_sr:
+                break
+            # Normalize audio thực trước khi padding
+            chunk = (chunk - chunk.mean()) / (chunk.std(unbiased=False) + 1e-7)
+            # Padding nếu segment cuối chưa đủ 15 giây
+            if chunk.shape[0] < segment_samples:
+                pad_length = segment_samples - chunk.shape[0]
+
+                chunk = torch.nn.functional.pad(
+                    chunk, (0, pad_length)
+                )
+            chunks.append(chunk)
+
+        if not chunks or len(chunks) == 0:
+            raise RuntimeError("Audio quá ngắn để phân tích")
+
+        probabilities = []
+        for i in range(0, len(chunks), batch_size):
+            batch_chunks = chunks[i:i + batch_size]
+            batch = torch.stack(batch_chunks, dim=0).to(self.device) #[B,T]
+            logits = self.audio_model(batch)             # [B, num_classes]
+            probs = torch.softmax(logits, dim=1)
+            probabilities.append(probs.cpu().numpy())
+
+        probabilities = np.concatenate(probabilities, axis=0)
+        mean_probs = np.mean(probabilities, axis=0)
+        pred_idx = int(np.argmax(mean_probs))
+        result = [
+            {"label": self.audio_idx2label[index], "confidence": float(probability)}
+            for index, probability in enumerate(mean_probs.tolist())
+        ]
+        return {
+            "predicted_class_index": pred_idx,
+            "predicted_class_name": self.audio_idx2label[pred_idx],
+            "confidence": float(mean_probs[pred_idx]),
+            "result": result,
+        }
+    
+    @torch.inference_mode()
+    def _extract_visual_features(self, frames: list[np.ndarray]) -> torch.Tensor:
+        if not frames:
+            raise RuntimeError("Không có frame để phân tích hình ảnh")
+        transformed_frames = [self.image_transform(Image.fromarray(frame)) for frame in frames]
+        batch = torch.stack(transformed_frames).to(self.device)
+        return self.dino_extractor(batch)
+
+    @torch.inference_mode()
+    def _infer_visual_classifier(self, features: torch.Tensor) -> VisualClassifierMetadata:
+        probabilities = torch.softmax(self.visual_model(features), dim=1)
+        mean_probabilities = probabilities.mean(dim=0)
+        confidence, predicted = mean_probabilities.max(dim=0)
+        predicted_index = int(predicted.item())
+        return {
+            "pred_idx": predicted_index,
+            "pred_label": self.visual_idx2label[predicted_index],
+            "confidence": float(confidence.item()),
+            "mean_preds": mean_probabilities.cpu().tolist(),
+        }
+
+    @torch.inference_mode()
+    def _infer_concepts(self, features: torch.Tensor, threshold: float) -> ConceptMetadata:
+        probs = torch.sigmoid(self.concept_model(features)).cpu().numpy()
+        #mean of all concept
+        mean_probs = probs.mean(0)
+        mean_probs_list = [{"concept_id": concept_id, "prob": float(prob)} for concept_id, prob in zip(self.concept_vocab_id, mean_probs)]
+        #Taking positive concept
+        pred_tensor = torch.from_numpy(probs)
+        k = min(max(1, int(len(probs) * 0.25)), pred_tensor.size(0))
+        topk_values = torch.topk(pred_tensor, k=k, dim=0).values
+        topk_values_mean = topk_values.mean(dim=0) #[num_concepts]
+        topk_values_mean = topk_values_mean.cpu().numpy()
+        topk_values_mean_list = [{"concept_id": concept_id, "prob": float(prob)} for concept_id, prob in zip(self.concept_vocab_id, topk_values_mean)]
+        positive_indices = np.where(topk_values_mean >= threshold)[0] #positive concept's index
+        positive_concepts = [self.concept_vocab_id[idx] for idx in positive_indices if topk_values_mean[idx] >= threshold] #positive concept
+
+        return {"positive_prediction": positive_concepts, "mean_score": mean_probs_list, "topk_mean_score": topk_values_mean_list}
     @staticmethod
     def _safe_video_id(video_id: str) -> str:
         """Keep the identifier filesystem-safe."""
@@ -456,11 +643,11 @@ class VideoInferencePipeline:
     def _draw_clothing_boxes(
         self,
         image: np.ndarray,
-        predictions: list[dict],
-    ) -> tuple[np.ndarray, list[dict]]:
+        predictions: list[dict[str, Any]],
+    ) -> tuple[np.ndarray, list[DetectionMetadata]]:
         """Draw clothing bounding boxes. Input/output image is RGB."""
         height, width = image.shape[:2]
-        detections = []
+        detections: list[DetectionMetadata] = []
 
         for box in predictions:
             confidence = float(box.get("confidence", 0.0))
@@ -495,12 +682,12 @@ class VideoInferencePipeline:
     def _draw_object_masks(
         self,
         image: np.ndarray,
-        predictions: list[dict],
+        predictions: list[dict[str, Any]],
         alpha: float = 0.40,
-    ) -> tuple[np.ndarray, list[dict]]:
+    ) -> tuple[np.ndarray, list[DetectionMetadata]]:
         """Overlay instrument segmentation masks using custom class-based RGB colors. Input/output image is RGB."""
         height, width = image.shape[:2]
-        detections = []
+        detections: list[DetectionMetadata] = []
 
         for box in predictions:
             confidence = float(box.get("confidence", 0.0))
@@ -580,7 +767,7 @@ class VideoInferencePipeline:
         frames: list[np.ndarray],
         video_id: str,
         output_dir: str | Path | None = None,
-    ) -> dict[str, Any]:
+    ) -> ObjectsMetadata:
         """
         Run the Roboflow workflow, annotate each frame, save it under
         processed/<video_id>/frames/, and write metadata.json.
@@ -614,7 +801,7 @@ class VideoInferencePipeline:
         )
 
         counts: dict[str, int] = {}
-        frame_metadata = []
+        frame_metadata: list[FrameMetadata] = []
 
         for frame_index, frame in enumerate(frames):
 
@@ -681,24 +868,11 @@ class VideoInferencePipeline:
                 },
             })
 
-        metadata = {
-            "object": {
+        return {
                 "frames_analyzed": len(frame_metadata),
                 "counts": counts,
                 "frames": frame_metadata,
             }
-        }
-
-        metadata_path = video_dir / "metadata.json"
-        with metadata_path.open("w", encoding="utf-8") as file:
-            json.dump(metadata, file, ensure_ascii=False, indent=2)
-
-        return {
-            **metadata["object"],
-            "metadata_path": str(metadata_path),
-            "output_dir": str(video_dir),
-        }
-
     def analyze(
         self,
         video_path: Path,
@@ -706,45 +880,50 @@ class VideoInferencePipeline:
         threshold: float = 0.7,
         output_dir: str | Path | None = None,
         video_id: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> PipelineAnalysisResult:
         video_path = Path(video_path)
         frames = self._extract_frames(video_path, count=frame_count)
-        self._load_models()
 
         resolved_video_id = video_id or video_path.stem
 
-        audio_result = self._infer_audio(video_path)
+        audio_result = self._infer_audio(video_path, batch_size=8)
+        visual_features = self._extract_visual_features(frames)
+        visual_result = self._infer_visual_classifier(visual_features)
+        concepts_result = self._infer_concepts(
+            visual_features,
+            threshold=threshold,
+        )
         objects_result = self._infer_objects(
             frames,
             video_id=resolved_video_id,
             output_dir=output_dir,
-        )
-        concepts_result = self._infer_concepts(
-            frames,
-            threshold=threshold,
         )
 
         # Cập nhật metadata.json: ghi thêm audio và concepts vào file đã tạo bởi _infer_objects
         safe_vid = self._safe_video_id(resolved_video_id)
         base_dir = Path(output_dir or os.getenv("PROCESSED_DIR", "processed"))
         metadata_path = base_dir / safe_vid / "metadata.json"
-        if metadata_path.exists():
-            try:
-                with metadata_path.open("r", encoding="utf-8") as f:
-                    existing_meta = json.load(f)
-                existing_meta["video_id"] = safe_vid
-                existing_meta["audio"] = audio_result
-                existing_meta["concepts"] = concepts_result
-                with metadata_path.open("w", encoding="utf-8") as f:
-                    json.dump(existing_meta, f, ensure_ascii=False, indent=2)
-            except Exception as exc:
-                print(f"Warning: Không thể cập nhật metadata.json với audio/concepts: {exc}")
-
+        metadata: PersistedVideoMetadata = {
+            "video_id": safe_vid,
+            "audio": audio_result,
+            "visual_classifier": visual_result,
+            "concepts": concepts_result,
+            "object": objects_result,
+        }
+        try:
+            with metadata_path.open("w", encoding="utf-8") as f:
+                json.dump(metadata, f, ensure_ascii=False, indent=2)
+        except Exception as exc:
+            print(f"Warning: Không thể cập nhật metadata.json với audio/concepts: {exc}")
+        #need final prediction and reasoning
         return {
             "video_id": safe_vid,
             "audio": audio_result,
+            "visual_classifier": visual_result,
             "objects": objects_result,
-            "concepts": concepts_result,
+            "concepts": concepts_result
         }
+
 load_dotenv()
 ai_pipeline = VideoInferencePipeline()
+ai_pipeline._load_models()  # Preload models on startup to reduce first request latency
