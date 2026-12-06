@@ -65,7 +65,7 @@ def _build_label_maps(
 VISUAL_LABEL2IDX, VISUAL_IDX2LABEL = _build_label_maps(VISUAL_LABELS)
 
 
-class AudioScoreMetadata(TypedDict):
+class FullResultRecord(TypedDict):
     label: str
     confidence: float
 
@@ -74,14 +74,14 @@ class AudioMetadata(TypedDict):
     predicted_class_index: int
     predicted_class_name: str
     confidence: float
-    result: list[AudioScoreMetadata]
+    result: list[FullResultRecord]
 
 
 class VisualClassifierMetadata(TypedDict):
     pred_idx: int
     pred_label: str
     confidence: float
-    mean_preds: list[float]
+    mean_preds: list[FullResultRecord]
 
 
 class ConceptScoreMetadata(TypedDict):
@@ -151,6 +151,8 @@ label2color = {
     "trangphuc_cungdinh_vucong": (255, 105, 180), # Hồng vũ công cung đình
     "trangphuc_cungdinh_vucong_2": (255, 215, 0), # Vàng ánh kim vũ công
     "trangphuc_namhatxoan": (139, 69, 19),       # Nâu đất hát xoan
+    "trangphuc_namhatxoan2": (205, 133, 63),      #Nam hat xoan mac do den
+    "ttrangphuc_nuhatxoan": (0, 128, 0),        # ao dai nu hat xoan mau nau dat
     "trangphuc_quanho_nu": (0, 128, 128),        # Xanh mớ ba quan họ nữ (Teal)
     "trangphuc_taynguyen": (165, 42, 42),        # Đỏ thổ cẩm Tây Nguyên
     "cong_chieng": (218, 165, 32),               # Vàng đồng cồng chiêng
@@ -296,17 +298,6 @@ class MERTAudioClassifier(nn.Module):
         if hasattr(self, 'extractor'):
             self.extractor.remove_hooks()
 
-class AudioResNet18(nn.Module):
-    def __init__(self, class_count: int):
-        super().__init__()
-        self.backbone = resnet18(weights=None)
-        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, class_count)
-
-    def forward(self, value):
-        if value.shape[1] == 1:
-            value = value.repeat(1, 3, 1, 1)
-        return self.backbone(value)
-
 class DINOv2Extractor(nn.Module):
     def __init__(self, device='cpu', size='S'):
         super().__init__()
@@ -390,8 +381,7 @@ class VideoInferencePipeline:
             raise RuntimeError("Thiếu file mô hình: " + ", ".join(missing))
         
         self.device = torch.device(self.device)
-        
-        audio_module = torch.load(audio_path, map_location="cpu", weights_only=False)
+        audio_module = torch.load(audio_path, map_location=self.device, weights_only=False)
         self.audio_label2idx, self.audio_idx2label = _build_label_maps(
             audio_module["idx_to_label"]
         )
@@ -429,7 +419,7 @@ class VideoInferencePipeline:
             input_dim=self.dino_extractor.output_dim,
         )
         self.visual_model.load_state_dict(
-            torch.load(visual_head_path, map_location="cpu", weights_only=True)
+            torch.load(visual_head_path, map_location=self.device, weights_only=True)
         )
         self.visual_model.to(self.device).eval()
 
@@ -438,7 +428,7 @@ class VideoInferencePipeline:
             input_dim=self.dino_extractor.output_dim,
         )
         self.concept_model.load_state_dict(
-            torch.load(concept_head_path, map_location="cpu", weights_only=True)
+            torch.load(concept_head_path, map_location=self.device, weights_only=True)
         )
         self.concept_model.to(self.device).eval()
         self.image_transform = transforms.Compose([
@@ -572,7 +562,10 @@ class VideoInferencePipeline:
             "pred_idx": predicted_index,
             "pred_label": self.visual_idx2label[predicted_index],
             "confidence": float(confidence.item()),
-            "mean_preds": mean_probabilities.cpu().tolist(),
+            "mean_preds": [
+                {"label": self.visual_idx2label[index], "confidence": confidence}
+                for index, confidence in enumerate(mean_probabilities.tolist())
+            ],
         }
 
     @torch.inference_mode()
@@ -639,7 +632,7 @@ class VideoInferencePipeline:
                 f"Kích thước mask {mask.shape} không khớp ảnh {(height, width)}"
             )
         return mask.astype(bool)
-
+    @staticmethod
     def _draw_clothing_boxes(
         self,
         image: np.ndarray,
@@ -678,7 +671,7 @@ class VideoInferencePipeline:
             })
 
         return image, detections
-
+    @staticmethod
     def _draw_object_masks(
         self,
         image: np.ndarray,
@@ -873,6 +866,7 @@ class VideoInferencePipeline:
                 "counts": counts,
                 "frames": frame_metadata,
             }
+    
     def analyze(
         self,
         video_path: Path,
@@ -924,6 +918,25 @@ class VideoInferencePipeline:
             "concepts": concepts_result
         }
 
+    def getCandidate(self, analysis_result: PipelineAnalysisResult):
+        """Lấy candidate từ kết quả phân tích pipeline"""
+        audio_candidate = analysis_result["audio"]
+        
+        visual_candidate = analysis_result["visual_classifier"]
+        
+        
+        return candidate
+    def scoring(self, analysis_result: PipelineAnalysisResult):
+        """Tính score cho candidate"""
+        # Example scoring logic (to be replaced with actual rules)
+        score = 0.0
+        if analysis_result["audio"]["confidence"] > 0.8:
+            score += 1.0
+        if analysis_result["visual_classifier"]["confidence"] > 0.8:
+            score += 1.0
+        if len(analysis_result["concepts"]["positive_prediction"]) > 0:
+            score += 1.0
+        return {"score": score, "details": analysis_result}
 load_dotenv()
 ai_pipeline = VideoInferencePipeline()
 ai_pipeline._load_models()  # Preload models on startup to reduce first request latency

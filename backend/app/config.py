@@ -8,12 +8,16 @@ UPLOAD_DIR = STORAGE_DIR / "uploads"
 OUTPUT_DIR = STORAGE_DIR / "outputs"
 PROCESSED_DIR = BASE_DIR / "processed"
 WEIGHTS_DIR = BASE_DIR / "weights"
+KNOWLEDGE_DIR = BASE_DIR / "knowledge_base"
+VECTORDB_DIR = STORAGE_DIR / "vectordb"
 
 # Ensure directories exist
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
+KNOWLEDGE_DIR.mkdir(parents=True, exist_ok=True)
+VECTORDB_DIR.mkdir(parents=True, exist_ok=True)
 
 # Video configuration
 ALLOWED_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}

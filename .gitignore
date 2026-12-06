@@ -17,6 +17,7 @@ frontend/.env*.local
 #
 backend/venv/
 backend/storage/
+backend/weights/
 backend/processed/
 # --- Biến môi trường & File cấu hình nhạy cảm chung ---
 .env

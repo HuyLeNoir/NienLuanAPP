@@ -1,31 +1,19 @@
 export * from "./interface";
-import type { VideoAnalysisResult } from "./interface";
+import type {
+    ChatResponse,
+    CulturalInsight,
+    ProcessedVideoMetadataDto,
+    VideoAnalysisOptionsDto,
+    VideoAnalysisResult,
+    VideoChatRequestDto,
+    VideoMetadataDto,
+} from "./interface";
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export interface VideoMetadata {
-    id: string;
-    original_name: string;
-    filename: string;
-    file_size_bytes: number;
-    file_size_human: string;
-    duration_seconds: number;
-    width: number;
-    height: number;
-    fps: number;
-    total_frames: number;
-    created_at: string;
-    stream_url: string;
-}
-
-interface Options {
-    threshold: number;
-    frame_count: number;
-}
-
 export async function analyzeVideoApi(
     videoId: string,
-    options: Options,
+    options: VideoAnalysisOptionsDto,
 ): Promise<VideoAnalysisResult> {
     const params = new URLSearchParams({
         frame_count: options.frame_count.toString(),
@@ -47,7 +35,7 @@ export async function analyzeVideoApi(
 export async function uploadVideoApi(
     file: File,
     onProgress?: (pct: number) => void,
-): Promise<VideoMetadata> {
+): Promise<VideoMetadataDto> {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         const formData = new FormData();
@@ -92,7 +80,7 @@ export async function uploadVideoApi(
     });
 }
 
-export async function fetchVideosApi(): Promise<VideoMetadata[]> {
+export async function fetchVideosApi(): Promise<VideoMetadataDto[]> {
     const res = await fetch(`${API_BASE_URL}/api/videos`);
     if (!res.ok) throw new Error("Không thể tải danh sách video");
     return res.json();
@@ -102,7 +90,9 @@ export function getStreamUrl(videoId: string): string {
     return `${API_BASE_URL}/api/videos/${videoId}/stream`;
 }
 
-export async function fetchProcessedMetadataApi(videoId: string): Promise<Record<string, unknown>> {
+export async function fetchProcessedMetadataApi(
+    videoId: string,
+): Promise<ProcessedVideoMetadataDto> {
     const res = await fetch(`${API_BASE_URL}/api/videos/${videoId}/processed/metadata`);
     if (!res.ok) {
         if (res.status === 404) {
@@ -127,4 +117,38 @@ export function getProcessedImageUrl(videoId: string, imagePath: string): string
         return `${API_BASE_URL}/processed/${clean}`;
     }
     return `${API_BASE_URL}/processed/${videoId}/${clean}`;
+}
+
+export async function fetchVideoInsightApi(
+    videoId: string,
+    force = false,
+): Promise<CulturalInsight> {
+    const params = new URLSearchParams({ force: String(force) });
+    const res = await fetch(
+        `${API_BASE_URL}/api/videos/${videoId}/insight?${params.toString()}`,
+        { method: "POST" },
+    );
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { detail?: string }).detail || "Không thể tạo thuyết minh văn hóa");
+    }
+    return res.json();
+}
+
+export async function chatWithVideoApi(
+    videoId: string,
+    message: string,
+    history: VideoChatRequestDto["history"],
+): Promise<ChatResponse> {
+    const request: VideoChatRequestDto = { message, history };
+    const res = await fetch(`${API_BASE_URL}/api/videos/${videoId}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { detail?: string }).detail || "Không thể gửi câu hỏi tới RAG Chatbot");
+    }
+    return res.json();
 }

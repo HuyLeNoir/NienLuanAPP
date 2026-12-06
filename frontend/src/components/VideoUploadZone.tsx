@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { UploadCloud, Loader2, AlertCircle, X } from "lucide-react";
 import { uploadVideoApi, VideoMetadata } from "@/lib/api";
+import { getVideoFileValidationError } from "@/lib/video-file";
 import { Progress } from "./ui/progress";
 import { Alert, AlertDescription } from "./ui/alert";
 
@@ -22,14 +23,9 @@ export const VideoUploadZone: React.FC<VideoUploadZoneProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File) => {
-    const validExt = [".mp4", ".avi", ".mov", ".webm", ".mkv"];
-    const ext = "." + (file.name.split(".").pop() ?? "").toLowerCase();
-    if (!validExt.includes(ext)) {
-      setError(`Định dạng không hỗ trợ (${ext}). Dùng: MP4, AVI, MOV, WEBM.`);
-      return;
-    }
-    if (file.size > 500 * 1024 * 1024) {
-      setError("Dung lượng vượt giới hạn 500MB.");
+    const validationError = getVideoFileValidationError(file);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setError(null);
