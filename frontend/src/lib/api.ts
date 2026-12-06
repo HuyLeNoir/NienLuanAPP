@@ -92,8 +92,11 @@ export function getStreamUrl(videoId: string): string {
 
 export async function fetchProcessedMetadataApi(
     videoId: string,
+    signal?: AbortSignal,
 ): Promise<ProcessedVideoMetadataDto> {
-    const res = await fetch(`${API_BASE_URL}/api/videos/${videoId}/processed/metadata`);
+    const res = await fetch(`${API_BASE_URL}/api/videos/${videoId}/processed/metadata`, {
+        signal,
+    });
     if (!res.ok) {
         if (res.status === 404) {
             throw new Error("NOT_ANALYZED");

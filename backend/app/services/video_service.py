@@ -1,11 +1,15 @@
-import os
-import uuid
 import json
+import re
+import threading
+import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional, List
-from fastapi import UploadFile
-from app.config import UPLOAD_DIR, OUTPUT_DIR, ALLOWED_EXTENSIONS
+from typing import Dict, List, Optional
+
+from fastapi import HTTPException, UploadFile
+
+from app.config import ALLOWED_EXTENSIONS, OUTPUT_DIR, PROCESSED_DIR, UPLOAD_DIR
+from app.schemas.shared_interface import PersistedVideoMetadata
 from app.schemas.video import VideoMetadata
 
 # Try importing cv2, provide fallback if not installed yet
@@ -15,10 +19,37 @@ try:
 except ImportError:
     HAS_OPENCV = False
 
+_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def validate_video_id(video_id: str) -> str:
+    """Validate that video_id is safe for filesystem path construction."""
+    if not _SAFE_ID_RE.match(video_id):
+        raise HTTPException(status_code=400, detail="video_id không hợp lệ.")
+    return video_id
+
+
+def load_processed_metadata(video_id: str) -> tuple[Path, PersistedVideoMetadata]:
+    """Load processed metadata.json for a video_id or raise HTTPException(404/500)."""
+    safe_id = validate_video_id(video_id)
+    metadata_path = PROCESSED_DIR / safe_id / "metadata.json"
+    if not metadata_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Chưa có kết quả phân tích cho video {safe_id}. Hãy phân tích video trước.",
+        )
+    try:
+        data: PersistedVideoMetadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        return metadata_path, data
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi đọc metadata: {exc}") from exc
+
+
 class VideoService:
     def __init__(self):
         self.metadata_file = UPLOAD_DIR / "videos_meta.json"
         self._cache: Dict[str, VideoMetadata] = {}
+        self._lock = threading.Lock()
         self._load_meta()
 
     def _load_meta(self):
@@ -71,6 +102,7 @@ class VideoService:
         total_frames = 0
 
         if HAS_OPENCV:
+            cap = None
             try:
                 cap = cv2.VideoCapture(str(destination_path))
                 if cap.isOpened():
@@ -80,9 +112,11 @@ class VideoService:
                     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
                     if fps > 0 and total_frames > 0:
                         duration = round(total_frames / fps, 2)
-                    cap.release()
             except Exception as e:
                 print(f"[VideoService] Lỗi đọc thông số video bằng OpenCV: {e}")
+            finally:
+                if cap is not None:
+                    cap.release()
 
         meta = VideoMetadata(
             id=video_id,
@@ -99,15 +133,18 @@ class VideoService:
             stream_url=f"/api/videos/{video_id}/stream"
         )
 
-        self._cache[video_id] = meta
-        self._save_meta()
+        with self._lock:
+            self._cache[video_id] = meta
+            self._save_meta()
         return meta
 
     def get_video(self, video_id: str) -> Optional[VideoMetadata]:
-        return self._cache.get(video_id)
+        with self._lock:
+            return self._cache.get(video_id)
 
     def list_videos(self) -> List[VideoMetadata]:
-        return sorted(list(self._cache.values()), key=lambda x: x.created_at, reverse=True)
+        with self._lock:
+            return sorted(list(self._cache.values()), key=lambda x: x.created_at, reverse=True)
 
     def get_video_path(self, video_id: str) -> Optional[Path]:
         meta = self.get_video(video_id)

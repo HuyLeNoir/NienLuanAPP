@@ -1,63 +1,36 @@
 """RAG service using ChromaDB and Google Gemini Free Tier for cultural heritage preservation."""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
 from dotenv import load_dotenv
 
-from app.config import KNOWLEDGE_DIR, PROCESSED_DIR, VECTORDB_DIR, WEIGHTS_DIR
+from app.config import KNOWLEDGE_DIR, VECTORDB_DIR, WEIGHTS_DIR
+from app.schemas.shared_interface import (
+    OBJECT_DISPLAY_NAMES,
+    VISUAL_LABELS,
+    ChatResponse,
+    ChatTurn,
+    Citation,
+    ConceptInfo,
+    FullResultRecord,
+    InsightPayload,
+    PersistedVideoMetadata,
+    format_art_name,
+    format_object_name,
+    normalize_objects_metadata,
+)
+from app.services.knowledge_loader import KnowledgeChunk, load_knowledge_chunks
 
 load_dotenv()
 
-
-class AudioScore(TypedDict, total=False):
-    label: str
-    confidence: float
-
-
-class AudioEvidence(TypedDict, total=False):
-    predicted_class_name: str
-    confidence: float
-    result: list[AudioScore]
-
-
-class VisualPrediction(TypedDict):
-    label: str
-    confidence: float
-
-
-class VisualEvidence(TypedDict, total=False):
-    pred_label: str
-    confidence: float
-    mean_preds: list[VisualPrediction] | list[float]
-
-
-class ConceptScore(TypedDict, total=False):
-    concept_id: str
-    prob: float
-
-
-class ConceptsEvidence(TypedDict, total=False):
-    positive_prediction: list[str]
-    mean_score: list[ConceptScore]
-
-
-class ObjectEvidence(TypedDict, total=False):
-    counts: dict[str, int]
-    frames_analyzed: int
-
-
-class ConceptInfo(TypedDict, total=False):
-    concept_name: str
-    visual_description: str
-    target_art: str
+# Re-export for backwards compatibility with existing imports/tests
+VideoMetadata = PersistedVideoMetadata
 
 
 class RetrievalChunk(TypedDict):
@@ -69,15 +42,6 @@ class RetrievalChunk(TypedDict):
     source_file: str
     content: str
     score: float
-
-
-class Citation(TypedDict):
-    chunk_id: str
-    art_type: str
-    source_title: str
-    section: str
-    score: float
-    excerpt: str
 
 
 class EvidenceHints(TypedDict):
@@ -99,42 +63,6 @@ class IndexingResult(TypedDict):
     collection: NotRequired[str]
 
 
-class InsightSignalsSummary(TypedDict):
-    audio_label: str | None
-    audio_display: str
-    audio_confidence: float
-    visual_label: str | None
-    visual_display: str
-    visual_confidence: float
-    positive_concepts: list[str]
-    object_labels: list[str]
-
-
-class InsightPayload(TypedDict, total=False):
-    video_id: str
-    summary: str
-    citations: list[Citation]
-    signals_summary: InsightSignalsSummary
-    model: str
-    used_fallback: bool
-    generated_at: str
-
-
-class VideoMetadata(TypedDict, total=False):
-    video_id: str
-    audio: AudioEvidence
-    visual_classifier: VisualEvidence
-    concepts: ConceptsEvidence
-    object: ObjectEvidence
-    objects: ObjectEvidence
-    cultural_insight: InsightPayload
-
-
-class ChatTurn(TypedDict):
-    role: Literal["user", "model"]
-    content: str
-
-
 class GeminiPart(TypedDict):
     text: str
 
@@ -143,71 +71,6 @@ class GeminiMessage(TypedDict):
     role: Literal["user", "model"]
     parts: list[GeminiPart]
 
-
-class ChatResponse(TypedDict):
-    video_id: str
-    answer: str
-    citations: list[Citation]
-    model: str
-    used_fallback: bool
-
-
-CANONICAL_DISPLAY_NAMES: dict[str, str] = {
-    "DonCaTaiTu": "Đờn ca tài tử Nam Bộ",
-    "HatXoan": "Hát Xoan Phú Thọ",
-    "HatXoanPhuTho": "Hát Xoan Phú Thọ",
-    "NhaNhacCungDinhHue": "Nhã nhạc cung đình Huế",
-    "CongChiengTayNguyen": "Không gian văn hóa Cồng chiêng Tây Nguyên",
-    "QuanHoBacNinh": "Dân ca Quan họ Bắc Ninh",
-    "QuanHo": "Dân ca Quan họ Bắc Ninh",
-    "CaTru": "Ca trù",
-}
-
-OBJECT_DISPLAY_NAMES: dict[str, str] = {
-    "den_long": "Đèn lồng",
-    "fan": "Quạt giấy",
-    "non_quai_thau": "Nón quai thao",
-    "trangphuc_aobaba": "Áo bà ba",
-    "trangphuc_cungdinh_nam": "Trang phục cung đình nam",
-    "trangphuc_cungdinh_nam_2": "Trang phục cung đình ",
-    "trangphuc_cungdinh_vucong": "Trang phục vũ công cung đình",
-    "trangphuc_cungdinh_vucong_2": "Trang phục vũ công cung đình",
-    "trangphuc_namhatxoan": "Trang phục nam hát Xoan",
-    "trangphuc_namhatxoan2": "Trang phục nam hát Xoan",
-    "trangphuc_nuhatxoan": "Trang phục nữ hát xoan",
-    "trangphuc_quanho_nu": "Trang phục quan họ (Nữ)",
-    "trangphuc_quanho_nam": "Trang phục quan họ (Nam)",
-    "trangphuc_taynguyen": "Trang phục thổ cẩm Tây Nguyên",
-    "ao_tu_than": "Áo tứ thân",
-    "ao_dai": "Áo dài",
-    "ao_ngu_than": "Áo ngũ thân",
-    "cong_chieng": "Cồng chiêng",
-    "dan_bau": "Đàn bầu",
-    "dan_co": "Đàn cò (nhị)",
-    "dan_nhi": "Đàn nhị",
-    "dan_day": "Đàn đáy",
-    "dan_nguyet": "Đàn nguyệt",
-    "dan_sen": "Đàn sến",
-    "dan_tranh": "Đàn tranh",
-    "dan_ty_ba": "Đàn tỳ bà",
-    "ti_ba": "Đàn tỳ bà",
-    "guitar": "Đàn guitar phím lõm",
-    "trong": "Trống",
-    "trong_quan": "Trống quân",
-    "ken": "Kèn bóp / kèn bầu",
-    "sao": "Sáo trúc",
-    "phach": "Phách",
-    "sinh_tien": "Sinh tiền",
-}
-
-VISUAL_LABELS_ORDER = (
-    "DonCaTaiTu",
-    "HatXoan",
-    "NhaNhacCungDinhHue",
-    "CongChiengTayNguyen",
-    "QuanHoBacNinh",
-    "CaTru",
-)
 
 SYSTEM_INSTRUCTION = """Bạn là Chuyên gia Nghiên cứu và Bảo tồn Di sản Nghệ thuật Biểu diễn Truyền thống Việt Nam.
 Nhiệm vụ của bạn là phân tích, thuyết minh và giải đáp câu hỏi về video dựa trên:
@@ -219,111 +82,6 @@ Nguyên tắc trả lời bắt buộc:
 - Tính trung thực (Groundedness): Chỉ sử dụng số liệu thực tế có trong [NGỮ CẢNH VIDEO] và kiến thức có trong [TÀI LIỆU THAM KHẢO]. Không tự bịa đặt thông số hay chi tiết lịch sử không có căn cứ.
 - Lưu ý tín hiệu thô: Hiện hệ thống chưa áp dụng bước bỏ phiếu hợp nhất cuối cùng; nếu mô hình Âm thanh và Hình ảnh cho kết quả khác nhau hoặc có độ tin cậy vừa phải, hãy trình bày khách quan cả hai tín hiệu kèm bằng chứng trang phục, nhạc cụ, bối cảnh quan sát được.
 - Trích dẫn nguồn: Khi sử dụng thông tin từ tài liệu tham khảo, hãy trích dẫn ngắn gọn theo dạng `[Nguồn: <Tên tài liệu> - <Mục>]`."""
-
-
-@dataclass
-class KnowledgeChunk:
-    """Single semantic chunk parsed from a Markdown knowledge file."""
-
-    chunk_id: str
-    art_type: str
-    display_name: str
-    source_title: str
-    section: str
-    object_tags: list[str]
-    source_file: str
-    content: str
-
-    def to_embedding_text(self) -> str:
-        tags_str = ", ".join(self.object_tags)
-        return (
-            f"Thể loại: {self.display_name} ({self.art_type})\n"
-            f"Mục: {self.section}\n"
-            f"Từ khóa đối tượng: {tags_str}\n"
-            f"{self.content}"
-        )
-
-
-def _format_art_name(label: str | None) -> str:
-    if not label:
-        return "Chưa xác định"
-    return CANONICAL_DISPLAY_NAMES.get(label, label)
-
-
-def _format_object_name(label: str) -> str:
-    vi = OBJECT_DISPLAY_NAMES.get(label)
-    return f"{vi} (`{label}`)" if vi else f"`{label}`"
-
-
-def _parse_frontmatter(raw_text: str) -> tuple[dict[str, str], str]:
-    """Extract simple YAML-style key: value frontmatter if present."""
-    match = re.match(r"^---\s*\r?\n(.*?)\r?\n---\s*\r?\n", raw_text, flags=re.DOTALL)
-    if not match:
-        return {}, raw_text
-    meta: dict[str, str] = {}
-    for line in match.group(1).splitlines():
-        if ":" not in line:
-            continue
-        key, value = line.split(":", 1)
-        meta[key.strip()] = value.strip()
-    return meta, raw_text[match.end() :]
-
-
-def load_knowledge_chunks(knowledge_dir: Path = KNOWLEDGE_DIR) -> tuple[list[KnowledgeChunk], str]:
-    """Read all Markdown files in knowledge_dir and split them by `##` headings."""
-    if not knowledge_dir.exists():
-        return [], ""
-
-    md_files = sorted(knowledge_dir.glob("*.md"))
-    hasher = hashlib.sha256()
-    chunks: list[KnowledgeChunk] = []
-
-    for file_path in md_files:
-        raw_text = file_path.read_text(encoding="utf-8")
-        hasher.update(file_path.name.encode("utf-8"))
-        hasher.update(raw_text.encode("utf-8"))
-
-        meta, body = _parse_frontmatter(raw_text)
-        art_type = meta.get("art_type", file_path.stem)
-        display_name = meta.get("display_name", _format_art_name(art_type))
-        source_title = meta.get("source_title", display_name)
-        object_tags = [t.strip() for t in meta.get("object_tags", "").split(",") if t.strip()]
-
-        # Split by level-2 headings while keeping section titles intact.
-        sections = re.split(r"(?m)^##\s+", body)
-        section_idx = 0
-        for part in sections:
-            cleaned = part.strip()
-            if not cleaned or cleaned.startswith("# "):
-                # Skip top-level H1 intro if there is no H2 body attached; keep if substantial.
-                lines = [ln for ln in cleaned.splitlines() if not ln.lstrip().startswith("# ")]
-                cleaned_body = "\n".join(lines).strip()
-                if not cleaned_body:
-                    continue
-                section_title = "Giới thiệu chung"
-                section_body = cleaned_body
-            else:
-                lines = cleaned.splitlines()
-                section_title = lines[0].strip()
-                section_body = "\n".join(lines[1:]).strip()
-                if not section_body:
-                    continue
-
-            chunks.append(
-                KnowledgeChunk(
-                    chunk_id=f"{file_path.stem}__sec_{section_idx:02d}",
-                    art_type=art_type,
-                    display_name=display_name,
-                    source_title=source_title,
-                    section=section_title,
-                    object_tags=object_tags,
-                    source_file=file_path.name,
-                    content=section_body,
-                )
-            )
-            section_idx += 1
-
-    return chunks, hasher.hexdigest()
 
 
 class CulturalRAGService:
@@ -435,7 +193,6 @@ class CulturalRAGService:
         if not chunks:
             return {"status": "empty", "chunks": 0, "indexed": False}
 
-        # Check cached manifest so we do not re-embed unchanged documents on every startup.
         manifest_matches = False
         if not force and self.manifest_path.exists():
             try:
@@ -467,7 +224,6 @@ class CulturalRAGService:
         texts = [c.to_embedding_text() for c in chunks]
         embeddings = self._embed_texts(texts, task_type="RETRIEVAL_DOCUMENT")
 
-        # Recreate collection if chunk layout changed to remove stale IDs cleanly.
         if collection.count() > 0:
             self._chroma_client.delete_collection(name=self.COLLECTION_NAME)
             self._collection = self._chroma_client.get_or_create_collection(
@@ -521,7 +277,9 @@ class CulturalRAGService:
         terms = [t for t in re.findall(r"[\w_]+", query.lower()) if len(t) >= 2]
         scored: list[tuple[float, KnowledgeChunk]] = []
         for chunk in self._chunks_cache:
-            haystack = f"{chunk.display_name} {chunk.section} {' '.join(chunk.object_tags)} {chunk.content}".lower()
+            haystack = (
+                f"{chunk.display_name} {chunk.section} {' '.join(chunk.object_tags)} {chunk.content}"
+            ).lower()
             hits = sum(1 for t in terms if t in haystack)
             if hits > 0:
                 scored.append((hits / max(len(terms), 1), chunk))
@@ -583,12 +341,12 @@ class CulturalRAGService:
             print(f"Warning: VectorDB query lỗi, chuyển sang lexical fallback: {exc}")
             return self._lexical_fallback_retrieve(query, top_k=top_k)
 
-    def summarize_video_evidence(self, metadata: VideoMetadata) -> tuple[str, EvidenceHints]:
+    def summarize_video_evidence(self, metadata: PersistedVideoMetadata) -> tuple[str, EvidenceHints]:
         """Format raw 4-branch metadata.json signals into structured text and retrieval hints."""
         audio = metadata.get("audio") or {}
         visual = metadata.get("visual_classifier") or {}
         concepts = metadata.get("concepts") or {}
-        objects_data = metadata.get("object") or metadata.get("objects") or {}
+        objects_data = normalize_objects_metadata(metadata)
 
         audio_label = audio.get("predicted_class_name")
         audio_conf = float(audio.get("confidence") or 0.0)
@@ -602,19 +360,17 @@ class CulturalRAGService:
         visual_label = visual.get("pred_label")
         visual_conf = float(visual.get("confidence") or 0.0)
         mean_preds = visual.get("mean_preds") or []
-        top_visual: list[VisualPrediction] = []
+        top_visual: list[FullResultRecord] = []
         if mean_preds and isinstance(mean_preds[0], dict):
-            visual_predictions = [
-                prediction for prediction in mean_preds if isinstance(prediction, dict)
-            ]
+            visual_predictions = [p for p in mean_preds if isinstance(p, dict)]
             top_visual = sorted(
                 visual_predictions,
-                key=lambda prediction: float(prediction["confidence"]),
+                key=lambda p: float(p["confidence"]),
                 reverse=True,
             )[:3]
-        elif len(mean_preds) == len(VISUAL_LABELS_ORDER):
+        elif len(mean_preds) == len(VISUAL_LABELS):
             paired = sorted(
-                zip(VISUAL_LABELS_ORDER, mean_preds),
+                zip(VISUAL_LABELS, mean_preds),
                 key=lambda x: float(x[1]),
                 reverse=True,
             )[:3]
@@ -646,7 +402,7 @@ class CulturalRAGService:
         frames_analyzed = int(objects_data.get("frames_analyzed") or 0)
         sorted_objects = sorted(counts.items(), key=lambda x: x[1], reverse=True)
         object_lines = [
-            f"- {_format_object_name(lbl)}: xuất hiện {cnt} lần"
+            f"- {format_object_name(lbl)}: xuất hiện {cnt} lần"
             + (f" (trên {frames_analyzed} khung hình)" if frames_analyzed else "")
             for lbl, cnt in sorted_objects
         ]
@@ -655,19 +411,19 @@ class CulturalRAGService:
         ]
 
         audio_top_str = ", ".join(
-            f"{_format_art_name(str(x.get('label')))} ({float(x.get('confidence', 0)):.1%})"
+            f"{format_art_name(str(x.get('label')))} ({float(x.get('confidence', 0)):.1%})"
             for x in top_audio
         )
         visual_top_str = ", ".join(
-            f"{_format_art_name(x['label'])} ({x['confidence']:.1%})"
+            f"{format_art_name(x['label'])} ({x['confidence']:.1%})"
             for x in top_visual
         )
 
         summary_text = "\n".join(
             [
                 f"Video ID: {metadata.get('video_id', 'unknown')}",
-                f"1. Tín hiệu Âm thanh (MERT): Dự đoán cao nhất = {_format_art_name(audio_label)} ({audio_conf:.1%}). Top-3: {audio_top_str or 'Không có'}",
-                f"2. Tín hiệu Hình ảnh tổng thể (DINOv2): Dự đoán cao nhất = {_format_art_name(visual_label)} ({visual_conf:.1%}). Top-3: {visual_top_str or 'Không có'}",
+                f"1. Tín hiệu Âm thanh (MERT): Dự đoán cao nhất = {format_art_name(audio_label)} ({audio_conf:.1%}). Top-3: {audio_top_str or 'Không có'}",
+                f"2. Tín hiệu Hình ảnh tổng thể (DINOv2): Dự đoán cao nhất = {format_art_name(visual_label)} ({visual_conf:.1%}). Top-3: {visual_top_str or 'Không có'}",
                 "3. Khái niệm bối cảnh dương tính (Concepts):\n"
                 + ("\n".join(concept_lines) if concept_lines else "- Không có concept vượt ngưỡng."),
                 "4. Đối tượng, trang phục & nhạc cụ nhận diện được (Objects):\n"
@@ -677,17 +433,17 @@ class CulturalRAGService:
 
         hints: EvidenceHints = {
             "audio_label": audio_label,
-            "audio_display": _format_art_name(audio_label),
+            "audio_display": format_art_name(audio_label),
             "audio_confidence": round(audio_conf, 4),
             "visual_label": visual_label,
-            "visual_display": _format_art_name(visual_label),
+            "visual_display": format_art_name(visual_label),
             "visual_confidence": round(visual_conf, 4),
             "positive_concepts": list(pos_ids),
             "object_labels": [lbl for lbl, _ in sorted_objects],
             "retrieval_seed": " ".join(
                 [
-                    _format_art_name(audio_label),
-                    _format_art_name(visual_label),
+                    format_art_name(audio_label),
+                    format_art_name(visual_label),
                     *concept_keywords,
                     *object_keywords,
                 ]
@@ -699,13 +455,11 @@ class CulturalRAGService:
     def _format_chunks_for_prompt(chunks: list[RetrievalChunk]) -> str:
         if not chunks:
             return "Không tìm thấy đoạn tài liệu phù hợp trong Cơ sở tri thức."
-        blocks = []
-        for idx, ch in enumerate(chunks, start=1):
-            blocks.append(
-                f"[{idx}] [Nguồn: {ch['source_title']} - {ch['section']}] (Độ liên quan: {ch['score']:.2f})\n"
-                f"{ch['content']}"
-            )
-        return "\n\n".join(blocks)
+        return "\n\n".join(
+            f"[{idx}] [Nguồn: {ch['source_title']} - {ch['section']}] (Độ liên quan: {ch['score']:.2f})\n"
+            f"{ch['content']}"
+            for idx, ch in enumerate(chunks, start=1)
+        )
 
     @staticmethod
     def _to_citations(chunks: list[RetrievalChunk]) -> list[Citation]:
@@ -761,7 +515,7 @@ class CulturalRAGService:
     def generate_video_insight(
         self,
         video_id: str,
-        metadata: VideoMetadata,
+        metadata: PersistedVideoMetadata,
         metadata_path: Path | None = None,
         force: bool = False,
     ) -> InsightPayload:
@@ -840,7 +594,7 @@ class CulturalRAGService:
     def chat_about_video(
         self,
         video_id: str,
-        metadata: VideoMetadata,
+        metadata: PersistedVideoMetadata,
         question: str,
         history: list[ChatTurn] | None = None,
     ) -> ChatResponse:

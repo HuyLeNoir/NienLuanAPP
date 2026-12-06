@@ -29,3 +29,16 @@ ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
+
+# AI & RAG Runtime Settings
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+PRELOAD_AI_MODELS: bool = _env_bool("PRELOAD_AI_MODELS", True)
+ROBOFLOW_MAX_WORKERS: int = max(1, int(os.getenv("ROBOFLOW_MAX_WORKERS", "4")))
+CLEANUP_RAW_FRAMES: bool = _env_bool("CLEANUP_RAW_FRAMES", True)
+

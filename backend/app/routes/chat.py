@@ -1,21 +1,17 @@
 """API routes for cultural heritage RAG insights, video Q&A chat, and VectorDB management."""
 from __future__ import annotations
 
-import json
-import re
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from app.config import PROCESSED_DIR
-from app.services.rag_service import ChatTurn as RAGChatTurn, rag_service
+from app.schemas.shared_interface import ChatTurn as RAGChatTurn
+from app.services.rag_service import rag_service
+from app.services.video_service import load_processed_metadata
 
 router = APIRouter(tags=["RAG & Chat"])
-
-_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 class ChatTurn(BaseModel):
@@ -28,26 +24,10 @@ class VideoChatRequest(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list)
 
 
-def _load_video_metadata(video_id: str) -> tuple[Path, dict]:
-    if not _SAFE_ID_RE.match(video_id):
-        raise HTTPException(status_code=400, detail="video_id không hợp lệ.")
-    metadata_path = PROCESSED_DIR / video_id / "metadata.json"
-    if not metadata_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Chưa có kết quả phân tích cho video {video_id}. Hãy phân tích video trước.",
-        )
-    try:
-        data = json.loads(metadata_path.read_text(encoding="utf-8"))
-        return metadata_path, data
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Lỗi đọc metadata: {exc}") from exc
-
-
 @router.post("/api/videos/{video_id}/insight")
 async def get_video_cultural_insight(video_id: str, force: bool = False):
     """Sinh hoặc lấy thuyết minh bảo tồn di sản văn hóa từ VectorDB + Gemini RAG."""
-    metadata_path, metadata = _load_video_metadata(video_id)
+    metadata_path, metadata = load_processed_metadata(video_id)
     try:
         insight = await run_in_threadpool(
             rag_service.generate_video_insight,
@@ -64,7 +44,7 @@ async def get_video_cultural_insight(video_id: str, force: bool = False):
 @router.post("/api/videos/{video_id}/chat")
 async def chat_with_video(video_id: str, payload: VideoChatRequest):
     """Hỏi-đáp tương tác về video dựa trên tín hiệu đa phương thức và VectorDB RAG."""
-    _, metadata = _load_video_metadata(video_id)
+    _, metadata = load_processed_metadata(video_id)
     history: list[RAGChatTurn] = [
         {"role": turn.role, "content": turn.content} for turn in payload.history
     ]

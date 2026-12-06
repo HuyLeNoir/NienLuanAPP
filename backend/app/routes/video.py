@@ -1,14 +1,16 @@
 import json
-import os
 from pathlib import Path
 from typing import List
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Request
-from fastapi.responses import StreamingResponse, FileResponse, JSONResponse
-from app.services.video_service import video_service
+
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+
+from app.config import PROCESSED_DIR
+from app.schemas.shared_interface import normalize_objects_metadata
 from app.schemas.video import VideoMetadata
 from app.services.ai_pipeline import ai_pipeline
-from app.config import PROCESSED_DIR
-from fastapi.concurrency import run_in_threadpool
+from app.services.video_service import load_processed_metadata, validate_video_id, video_service
 
 router = APIRouter(prefix="/api/videos", tags=["Videos"])
 
@@ -83,14 +85,47 @@ async def upload_video(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"Lỗi khi lưu video: {str(e)}")
 
 @router.post("/{video_id}/analyze")
-async def analyze_video(video_id: str, frame_count: int = 20, threshold: float = 0.7):
-    """Chạy pipeline audio, object detection, concept classification; trả JSON kết quả thô."""
-    video_path = video_service.get_video_path(video_id)
+async def analyze_video(
+    video_id: str,
+    frame_count: int = 20,
+    threshold: float = 0.7,
+    force: bool = False,
+):
+    """Chạy pipeline audio, object detection, concept classification; hỗ trợ cache khi force=False."""
+    safe_id = validate_video_id(video_id)
+    video_path = video_service.get_video_path(safe_id)
     if not video_path:
         raise HTTPException(status_code=404, detail="Không tìm thấy file video gốc")
+
+    metadata_path = PROCESSED_DIR / safe_id / "metadata.json"
+    if not force and metadata_path.exists():
+        try:
+            cached = json.loads(metadata_path.read_text(encoding="utf-8"))
+            objects_data = normalize_objects_metadata(cached)
+            if cached.get("audio") and cached.get("visual_classifier") and cached.get("concepts"):
+                return {
+                    "video_id": safe_id,
+                    "results": {
+                        "video_id": safe_id,
+                        "audio": cached["audio"],
+                        "visual_classifier": cached["visual_classifier"],
+                        "objects": objects_data,
+                        "concepts": cached["concepts"],
+                    },
+                    "cached": True,
+                }
+        except Exception:
+            pass
+
     try:
-        results = await run_in_threadpool(ai_pipeline.analyze, video_path, frame_count=frame_count, threshold=threshold)
-        return {"video_id": video_id, "results": results}
+        results = await run_in_threadpool(
+            ai_pipeline.analyze,
+            video_path,
+            frame_count=frame_count,
+            threshold=threshold,
+            video_id=safe_id,
+        )
+        return {"video_id": safe_id, "results": results, "cached": False}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -99,18 +134,8 @@ async def analyze_video(video_id: str, frame_count: int = 20, threshold: float =
 @router.get("/{video_id}/processed/metadata")
 async def get_processed_metadata(video_id: str):
     """Lấy metadata.json đã lưu từ lần phân tích trước (không chạy lại pipeline)."""
-    metadata_path = PROCESSED_DIR / video_id / "metadata.json"
-    if not metadata_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Chưa có kết quả phân tích cho video {video_id}. Hãy chạy phân tích trước."
-        )
-    try:
-        with metadata_path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        return JSONResponse(content=data)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Lỗi đọc metadata: {exc}") from exc
+    _, data = load_processed_metadata(video_id)
+    return JSONResponse(content=data)
 
 @router.get("", response_model=List[VideoMetadata])
 async def list_videos():
