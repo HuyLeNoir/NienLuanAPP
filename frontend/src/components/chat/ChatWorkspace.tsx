@@ -6,10 +6,7 @@ import { Video } from "lucide-react";
 import { MessageBubble } from "@/components/chat/MessageBubble";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatComposer } from "@/components/chat/ChatComposer";
-import {
-    AnalysisOptionsPanel,
-    type AnalysisOptions,
-} from "@/components/chat/AnalysisOptionsPanel";
+import { AnalysisOptionsPanel, type AnalysisOptions } from "@/components/chat/AnalysisOptionsPanel";
 import { useVideoHistory } from "@/hooks/useVideoHistory";
 import {
     MAX_STORED_CHAT_MESSAGES,
@@ -25,7 +22,6 @@ import {
     ConversationMessageDto,
     analyzeVideoApi,
     fetchProcessedMetadataApi,
-    fetchVideoInsightApi,
     chatWithVideoApi,
     uploadVideoApi,
 } from "@/lib/api";
@@ -49,6 +45,9 @@ const WELCOME_MESSAGE: Message = {
     type: "text",
     text: "Xin chào! Tôi là trợ lý phân tích video AI. Hãy đính kèm video và đặt câu hỏi để bắt đầu.",
 };
+
+const DUPLICATE_VIDEO_ALERT_MESSAGE =
+    "Mỗi cuộc trò chuyện chỉ hỗ trợ 1 video. Vui lòng tạo cuộc trò chuyện mới để gửi video khác.";
 
 interface ChatWorkspaceProps {
     initialVideoId?: string;
@@ -90,8 +89,6 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
         Record<string, StoredChatMessage[]>
     >({});
     const [insightsByVideoId, setInsightsByVideoId] = useState<Record<string, CulturalInsight>>({});
-    const [insightLoadingIds, setInsightLoadingIds] = useState<string[]>([]);
-    const [insightErrors, setInsightErrors] = useState<Record<string, string>>({});
     const [chatInput, setChatInput] = useState("");
     const [isSendingChat, setIsSendingChat] = useState(false);
 
@@ -110,7 +107,8 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
             (message) => message.type === "result" && message.analysis,
         );
         const otherMessages = nonChatMessages.filter(
-            (message) => message.type !== "video" && !(message.type === "result" && message.analysis),
+            (message) =>
+                message.type !== "video" && !(message.type === "result" && message.analysis),
         );
         const firstUserMessage = conversationMessages.find((message) => message.role === "user");
         const remainingConversationMessages = conversationMessages.filter(
@@ -135,25 +133,25 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
         }));
     }, []);
 
-    const loadVideoInsight = useCallback(async (videoId: string, force = false) => {
-        setInsightLoadingIds((prev) => [...new Set([...prev, videoId])]);
-        setInsightErrors((prev) => {
-            const next = { ...prev };
-            delete next[videoId];
-            return next;
-        });
-        try {
-            const insight = await fetchVideoInsightApi(videoId, force);
-            setInsightsByVideoId((prev) => ({ ...prev, [videoId]: insight }));
-        } catch (err) {
-            setInsightErrors((prev) => ({
-                ...prev,
-                [videoId]: err instanceof Error ? err.message : "Lỗi không xác định",
-            }));
-        } finally {
-            setInsightLoadingIds((prev) => prev.filter((id) => id !== videoId));
-        }
-    }, []);
+    // const loadVideoInsight = useCallback(async (videoId: string, force = false) => {
+    //     setInsightLoadingIds((prev) => [...new Set([...prev, videoId])]);
+    //     setInsightErrors((prev) => {
+    //         const next = { ...prev };
+    //         delete next[videoId];
+    //         return next;
+    //     });
+    //     try {
+    //         const insight = await fetchVideoInsightApi(videoId, force);
+    //         setInsightsByVideoId((prev) => ({ ...prev, [videoId]: insight }));
+    //     } catch (err) {
+    //         setInsightErrors((prev) => ({
+    //             ...prev,
+    //             [videoId]: err instanceof Error ? err.message : "Lỗi không xác định",
+    //         }));
+    //     } finally {
+    //         setInsightLoadingIds((prev) => prev.filter((id) => id !== videoId));
+    //     }
+    // }, []);
 
     const runAnalysis = useCallback(
         async (video: VideoMetadata, currentOptions: AnalysisOptions) => {
@@ -192,7 +190,7 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
                     ]);
                 }
                 void loadVideoHistory();
-                void loadVideoInsight(video.id);
+                // void loadVideoInsight(video.id);
                 return true;
             } catch (error) {
                 if (activeVideoIdRef.current === video.id) {
@@ -218,13 +216,18 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
                 setAnalyzingVideoIds((current) => current.filter((id) => id !== video.id));
             }
         },
-        [loadVideoHistory, loadVideoInsight],
+        [loadVideoHistory],
     );
 
     const handleSendChat = async (overrideText?: string) => {
         const question = (overrideText ?? chatInput).trim();
         const attachedFile = selectedVideoFile;
         if (!question || (!activeVideoId && !attachedFile) || isSendingChat) {
+            return;
+        }
+        if (activeVideoId && attachedFile) {
+            setSelectedVideoFile(null);
+            setAttachmentError(DUPLICATE_VIDEO_ALERT_MESSAGE);
             return;
         }
 
@@ -360,9 +363,17 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
     };
 
     const handleVideoFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
+        const files = event.target.files;
+        const file = files?.[0];
+        const fileCount = files?.length ?? 0;
         event.target.value = "";
         if (!file) return;
+
+        if (activeVideoId || fileCount > 1) {
+            setSelectedVideoFile(null);
+            setAttachmentError(DUPLICATE_VIDEO_ALERT_MESSAGE);
+            return;
+        }
 
         const validationError = getVideoFileValidationError(file);
         if (validationError) {
@@ -373,6 +384,15 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
 
         setSelectedVideoFile(file);
         setAttachmentError(null);
+    };
+
+    const handleAttachButtonClick = () => {
+        if (activeVideoId) {
+            setSelectedVideoFile(null);
+            setAttachmentError(DUPLICATE_VIDEO_ALERT_MESSAGE);
+            return;
+        }
+        fileInputRef.current?.click();
     };
 
     const handleNewChat = () => {
@@ -386,104 +406,101 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
         setMessages([WELCOME_MESSAGE]);
     };
 
-    const handleSelectVideoFromHistory = useCallback(
-        async (video: VideoMetadata) => {
-            metadataAbortRef.current?.abort();
-            const controller = new AbortController();
-            metadataAbortRef.current = controller;
+    const handleSelectVideoFromHistory = useCallback(async (video: VideoMetadata) => {
+        metadataAbortRef.current?.abort();
+        const controller = new AbortController();
+        metadataAbortRef.current = controller;
 
-            activeVideoIdRef.current = video.id;
-            setActiveVideoId(video.id);
-            setSelectedVideoFile(null);
-            setAttachmentError(null);
+        activeVideoIdRef.current = video.id;
+        setActiveVideoId(video.id);
+        setSelectedVideoFile(null);
+        setAttachmentError(null);
 
-            const savedChatMessages = readStoredChatHistory(video.id);
-            setChatMessagesByVideoId((prev) => ({
-                ...prev,
-                [video.id]: savedChatMessages,
-            }));
+        const savedChatMessages = readStoredChatHistory(video.id);
+        setChatMessagesByVideoId((prev) => ({
+            ...prev,
+            [video.id]: savedChatMessages,
+        }));
 
-            const loadingId = `loading-history-${video.id}`;
-            setMessages([
-                {
-                    id: `video-${video.id}`,
-                    role: "user",
-                    type: "video",
-                    video,
-                },
-                {
-                    id: loadingId,
-                    role: "assistant",
-                    type: "processing",
-                    text: "Đang tải kết quả phân tích đã lưu...",
-                    videoId: video.id,
-                },
-            ]);
+        const loadingId = `loading-history-${video.id}`;
+        setMessages([
+            {
+                id: `video-${video.id}`,
+                role: "user",
+                type: "video",
+                video,
+            },
+            {
+                id: loadingId,
+                role: "assistant",
+                type: "processing",
+                text: "Đang tải kết quả phân tích đã lưu...",
+                videoId: video.id,
+            },
+        ]);
 
-            try {
-                const meta = await fetchProcessedMetadataApi(video.id, controller.signal);
-                if (activeVideoIdRef.current !== video.id) return;
+        try {
+            const meta = await fetchProcessedMetadataApi(video.id, controller.signal);
+            if (activeVideoIdRef.current !== video.id) return;
 
-                if (meta.cultural_insight && meta.cultural_insight.summary) {
-                    setInsightsByVideoId((prev) => ({
-                        ...prev,
-                        [video.id]: meta.cultural_insight!,
-                    }));
-                } else {
-                    void loadVideoInsight(video.id);
-                }
-
-                const objectsPayload = meta.objects ?? meta.object ?? {};
-                const analysis: VideoAnalysisResult = {
-                    video_id: video.id,
-                    results: {
-                        audio: meta.audio ?? {},
-                        visual_classifier: meta.visual_classifier ?? {},
-                        objects: objectsPayload,
-                        object: objectsPayload,
-                        concepts: meta.concepts ?? {},
-                    },
-                };
-
-                setMessages((prev) =>
-                    prev
-                        .filter((m) => m.id !== loadingId)
-                        .concat({
-                            id: `analysis-${video.id}`,
-                            role: "assistant",
-                            type: "result",
-                            analysis,
-                            videoId: video.id,
-                        }),
-                );
-            } catch (error) {
-                if (error instanceof DOMException && error.name === "AbortError") return;
-                if (activeVideoIdRef.current !== video.id) return;
-
-                const isNotAnalyzed = error instanceof Error && error.message === "NOT_ANALYZED";
-                setMessages((prev) => {
-                    const base = prev
-                        .filter((m) => m.id !== loadingId)
-                        .concat({
-                            id: `history-msg-${video.id}`,
-                            role: "assistant",
-                            type: "text",
-                            text: isNotAnalyzed
-                                ? `Video "${video.original_name}" chưa được phân tích. Nhấn nút phân tích bên dưới để bắt đầu.`
-                                : `Không thể tải kết quả: ${error instanceof Error ? error.message : "Lỗi không xác định"}`,
-                        });
-                    if (!isNotAnalyzed) return base;
-                    return base.concat({
-                        id: `analyze-prompt-${video.id}`,
-                        role: "assistant",
-                        type: "upload-zone",
-                        videoId: video.id,
-                    });
-                });
+            if (meta.cultural_insight && meta.cultural_insight.summary) {
+                setInsightsByVideoId((prev) => ({
+                    ...prev,
+                    [video.id]: meta.cultural_insight!,
+                }));
+            } else {
+                // void loadVideoInsight(video.id);
             }
-        },
-        [loadVideoInsight],
-    );
+
+            const objectsPayload = meta.objects ?? meta.object ?? {};
+            const analysis: VideoAnalysisResult = {
+                video_id: video.id,
+                results: {
+                    audio: meta.audio ?? {},
+                    visual_classifier: meta.visual_classifier ?? {},
+                    objects: objectsPayload,
+                    object: objectsPayload,
+                    concepts: meta.concepts ?? {},
+                },
+            };
+
+            setMessages((prev) =>
+                prev
+                    .filter((m) => m.id !== loadingId)
+                    .concat({
+                        id: `analysis-${video.id}`,
+                        role: "assistant",
+                        type: "result",
+                        analysis,
+                        videoId: video.id,
+                    }),
+            );
+        } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") return;
+            if (activeVideoIdRef.current !== video.id) return;
+
+            const isNotAnalyzed = error instanceof Error && error.message === "NOT_ANALYZED";
+            setMessages((prev) => {
+                const base = prev
+                    .filter((m) => m.id !== loadingId)
+                    .concat({
+                        id: `history-msg-${video.id}`,
+                        role: "assistant",
+                        type: "text",
+                        text: isNotAnalyzed
+                            ? `Video "${video.original_name}" chưa được phân tích. Nhấn nút phân tích bên dưới để bắt đầu.`
+                            : `Không thể tải kết quả: ${error instanceof Error ? error.message : "Lỗi không xác định"}`,
+                    });
+                if (!isNotAnalyzed) return base;
+                return base.concat({
+                    id: `analyze-prompt-${video.id}`,
+                    role: "assistant",
+                    type: "upload-zone",
+                    videoId: video.id,
+                });
+            });
+        }
+    }, []);
 
     useEffect(() => {
         if (
@@ -516,6 +533,7 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
     return (
         <SidebarProvider defaultOpen={true}>
             <div className="flex h-screen w-full flex-col bg-background overflow-hidden text-foreground">
+                {/* Header section */}
                 <header className="border-b border-border bg-card px-4 py-2.5 shadow-2xs shrink-0 z-10">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
@@ -535,7 +553,9 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
 
                         <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1">
                             <span className="size-2 rounded-full bg-emerald-500" />
-                            <span className="text-xs font-medium text-muted-foreground">Online</span>
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Online
+                            </span>
                         </div>
                     </div>
                 </header>
@@ -576,19 +596,6 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
                                                         msg.videoId
                                                             ? insightsByVideoId[msg.videoId]
                                                             : undefined
-                                                    }
-                                                    isInsightLoading={
-                                                        msg.videoId
-                                                            ? insightLoadingIds.includes(msg.videoId)
-                                                            : false
-                                                    }
-                                                    insightError={
-                                                        msg.videoId
-                                                            ? insightErrors[msg.videoId]
-                                                            : undefined
-                                                    }
-                                                    onRegenerateInsight={(videoId) =>
-                                                        void loadVideoInsight(videoId, true)
                                                     }
                                                     isAnalyzing={(videoId) =>
                                                         analyzingVideoIds.includes(videoId)
@@ -633,11 +640,14 @@ export default function ChatWorkspace({ initialVideoId }: ChatWorkspaceProps) {
                             attachmentError={attachmentError}
                             isSendingChat={isSendingChat}
                             fileInputRef={fileInputRef}
+                            onAttachClick={handleAttachButtonClick}
                             onFileChange={handleVideoFileChange}
                             onClearAttachment={() => {
                                 setSelectedVideoFile(null);
                                 setAttachmentError(null);
                             }}
+                            onDismissAttachmentError={() => setAttachmentError(null)}
+                            onNewChat={handleNewChat}
                             onSubmit={(overrideText) => void handleSendChat(overrideText)}
                         />
                     </main>

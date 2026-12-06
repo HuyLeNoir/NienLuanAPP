@@ -9,8 +9,9 @@ from typing import Dict, List, Optional
 from fastapi import HTTPException, UploadFile
 
 from app.config import ALLOWED_EXTENSIONS, OUTPUT_DIR, PROCESSED_DIR, UPLOAD_DIR
-from app.schemas.shared_interface import PersistedVideoMetadata
+from app.schemas.shared_interface import PersistedVideoMetadata, RAGMetadata
 from app.schemas.video import VideoMetadata
+from app.services.scoring_service import build_and_save_rag_metadata
 
 # Try importing cv2, provide fallback if not installed yet
 try:
@@ -43,6 +44,26 @@ def load_processed_metadata(video_id: str) -> tuple[Path, PersistedVideoMetadata
         return metadata_path, data
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi đọc metadata: {exc}") from exc
+
+
+def load_rag_metadata(video_id: str) -> tuple[Path, RAGMetadata]:
+    """Load rag_metadata.json for a video_id, or build it from metadata.json if missing."""
+    safe_id = validate_video_id(video_id)
+    video_dir = PROCESSED_DIR / safe_id
+    rag_path = video_dir / "rag_metadata.json"
+    if rag_path.exists():
+        try:
+            data: RAGMetadata = json.loads(rag_path.read_text(encoding="utf-8"))
+            return rag_path, data
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Lỗi đọc rag_metadata: {exc}") from exc
+
+    _, raw_metadata = load_processed_metadata(safe_id)
+    try:
+        rag_data = build_and_save_rag_metadata(raw_metadata, output_dir=video_dir)
+        return rag_path, rag_data
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tạo rag_metadata: {exc}") from exc
 
 
 class VideoService:

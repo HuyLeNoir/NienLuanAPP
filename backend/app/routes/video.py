@@ -10,7 +10,13 @@ from app.config import PROCESSED_DIR
 from app.schemas.shared_interface import normalize_objects_metadata
 from app.schemas.video import VideoMetadata
 from app.services.ai_pipeline import ai_pipeline
-from app.services.video_service import load_processed_metadata, validate_video_id, video_service
+from app.services.scoring_service import build_and_save_rag_metadata
+from app.services.video_service import (
+    load_processed_metadata,
+    load_rag_metadata,
+    validate_video_id,
+    video_service,
+)
 
 router = APIRouter(prefix="/api/videos", tags=["Videos"])
 
@@ -103,6 +109,13 @@ async def analyze_video(
             cached = json.loads(metadata_path.read_text(encoding="utf-8"))
             objects_data = normalize_objects_metadata(cached)
             if cached.get("audio") and cached.get("visual_classifier") and cached.get("concepts"):
+                rag_metadata_path = PROCESSED_DIR / safe_id / "rag_metadata.json"
+                if not rag_metadata_path.exists():
+                    await run_in_threadpool(
+                        build_and_save_rag_metadata,
+                        cached,
+                        PROCESSED_DIR / safe_id,
+                    )
                 return {
                     "video_id": safe_id,
                     "results": {
@@ -135,6 +148,13 @@ async def analyze_video(
 async def get_processed_metadata(video_id: str):
     """Lấy metadata.json đã lưu từ lần phân tích trước (không chạy lại pipeline)."""
     _, data = load_processed_metadata(video_id)
+    return JSONResponse(content=data)
+
+
+@router.get("/{video_id}/processed/rag-metadata")
+async def get_processed_rag_metadata(video_id: str):
+    """Lấy rag_metadata.json đã qua scoring & lọc bằng chứng (tự sinh nếu chưa có)."""
+    _, data = await run_in_threadpool(load_rag_metadata, video_id)
     return JSONResponse(content=data)
 
 @router.get("", response_model=List[VideoMetadata])

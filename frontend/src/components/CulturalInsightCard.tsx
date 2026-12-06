@@ -98,7 +98,11 @@ export function CitationList({ citations }: { citations: RagCitation[] }) {
                     <BookOpen className="size-3.5 text-amber-600 dark:text-amber-400" />
                     Nguồn tri thức tham khảo từ VectorDB ({citations.length})
                 </span>
-                {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                {expanded ? (
+                    <ChevronUp className="size-3.5" />
+                ) : (
+                    <ChevronDown className="size-3.5" />
+                )}
             </button>
 
             {expanded && (
@@ -142,7 +146,9 @@ export function CulturalInsightCard({
         return (
             <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-amber-600 dark:text-amber-400" />
-                <span>Đang truy xuất VectorDB và tổng hợp thuyết minh bảo tồn di sản với Gemini...</span>
+                <span>
+                    Đang truy xuất VectorDB và tổng hợp thuyết minh bảo tồn di sản với Gemini...
+                </span>
             </div>
         );
     }
@@ -152,7 +158,12 @@ export function CulturalInsightCard({
             <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive">
                 <span>Không thể tải thuyết minh RAG: {error}</span>
                 {onRegenerate && (
-                    <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onRegenerate}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={onRegenerate}
+                    >
                         Thử lại
                     </Button>
                 )}
@@ -165,7 +176,7 @@ export function CulturalInsightCard({
     const signals = insight.signals_summary;
 
     return (
-        <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-500/5 via-background to-background p-4">
+        <div className="rounded-xl border border-amber-500/30 bg-linear-to-br from-amber-500/5 via-background to-background p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
                 <div className="flex items-center gap-2">
                     <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
@@ -200,7 +211,10 @@ export function CulturalInsightCard({
             {signals && (signals.audio_display || signals.visual_display) && (
                 <div className="mb-3 flex flex-wrap gap-2">
                     {signals.audio_display && (
-                        <Badge variant="outline" className="gap-1 bg-background/70 text-[11px] font-normal">
+                        <Badge
+                            variant="outline"
+                            className="gap-1 bg-background/70 text-[11px] font-normal"
+                        >
                             <Volume2 className="size-3 text-primary" />
                             Audio: <strong>{signals.audio_display}</strong>
                             {typeof signals.audio_confidence === "number" && (
@@ -211,7 +225,10 @@ export function CulturalInsightCard({
                         </Badge>
                     )}
                     {signals.visual_display && (
-                        <Badge variant="outline" className="gap-1 bg-background/70 text-[11px] font-normal">
+                        <Badge
+                            variant="outline"
+                            className="gap-1 bg-background/70 text-[11px] font-normal"
+                        >
                             <Eye className="size-3 text-emerald-600" />
                             Visual: <strong>{signals.visual_display}</strong>
                             {typeof signals.visual_confidence === "number" && (

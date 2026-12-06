@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.shared_interface import ChatTurn as RAGChatTurn
 from app.services.rag_service import rag_service
-from app.services.video_service import load_processed_metadata
+from app.services.video_service import load_rag_metadata
 
 router = APIRouter(tags=["RAG & Chat"])
 
@@ -23,17 +23,17 @@ class VideoChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list)
 
-
-@router.post("/api/videos/{video_id}/insight")
+# very buggy/bleeding edge
+@router.post("/api/videos/{video_id}/insight") 
 async def get_video_cultural_insight(video_id: str, force: bool = False):
     """Sinh hoặc lấy thuyết minh bảo tồn di sản văn hóa từ VectorDB + Gemini RAG."""
-    metadata_path, metadata = load_processed_metadata(video_id)
+    rag_metadata_path, rag_metadata = await run_in_threadpool(load_rag_metadata, video_id)
     try:
         insight = await run_in_threadpool(
             rag_service.generate_video_insight,
             video_id,
-            metadata,
-            metadata_path,
+            rag_metadata,
+            rag_metadata_path,
             force,
         )
         return insight
@@ -44,7 +44,7 @@ async def get_video_cultural_insight(video_id: str, force: bool = False):
 @router.post("/api/videos/{video_id}/chat")
 async def chat_with_video(video_id: str, payload: VideoChatRequest):
     """Hỏi-đáp tương tác về video dựa trên tín hiệu đa phương thức và VectorDB RAG."""
-    _, metadata = load_processed_metadata(video_id)
+    _, rag_metadata = await run_in_threadpool(load_rag_metadata, video_id)
     history: list[RAGChatTurn] = [
         {"role": turn.role, "content": turn.content} for turn in payload.history
     ]
@@ -52,7 +52,7 @@ async def chat_with_video(video_id: str, payload: VideoChatRequest):
         response = await run_in_threadpool(
             rag_service.chat_about_video,
             video_id,
-            metadata,
+            rag_metadata,
             payload.message.strip(),
             history,
         )

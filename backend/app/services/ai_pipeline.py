@@ -43,6 +43,7 @@ from app.services.ai_models import (
     build_label_maps,
 )
 from app.services.frame_annotator import draw_clothing_boxes, draw_object_masks
+from app.services.scoring_service import build_and_save_rag_metadata
 
 load_dotenv()
 
@@ -305,7 +306,8 @@ class VideoInferencePipeline:
         ]
 
         pred_tensor = torch.from_numpy(probs)
-        k = min(max(1, int(len(probs) * 0.25)), pred_tensor.size(0))
+        # k is vary
+        k = min(max(1, int(len(probs) * 0.25)), pred_tensor.size(0)) 
         topk_values_mean = torch.topk(pred_tensor, k=k, dim=0).values.mean(dim=0).cpu().numpy()
         topk_values_mean_list = [
             {"concept_id": concept_id, "prob": float(prob)}
@@ -498,6 +500,11 @@ class VideoInferencePipeline:
             )
         except Exception as exc:
             print(f"Warning: Không thể ghi metadata.json: {exc}")
+
+        try:
+            build_and_save_rag_metadata(metadata, output_dir=base_dir / safe_vid)
+        except Exception as exc:
+            print(f"Warning: Không thể ghi rag_metadata.json: {exc}")
 
         return {
             "video_id": safe_vid,

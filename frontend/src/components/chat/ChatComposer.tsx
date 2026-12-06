@@ -1,9 +1,9 @@
 "use client";
 
 import type { ChangeEvent, RefObject } from "react";
-import { Film, Paperclip, Send, X } from "lucide-react";
+import { AlertCircle, Film, MessageSquarePlus, Paperclip, Send, X } from "lucide-react";
 import { formatBytes } from "@/lib/utils";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
     Attachment,
     AttachmentAction,
@@ -39,8 +39,11 @@ interface ChatComposerProps {
     attachmentError: string | null;
     isSendingChat: boolean;
     fileInputRef: RefObject<HTMLInputElement | null>;
+    onAttachClick: () => void;
     onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
     onClearAttachment: () => void;
+    onDismissAttachmentError: () => void;
+    onNewChat: () => void;
     onSubmit: (overrideText?: string) => void;
 }
 
@@ -55,8 +58,11 @@ export function ChatComposer({
     attachmentError,
     isSendingChat,
     fileInputRef,
+    onAttachClick,
     onFileChange,
     onClearAttachment,
+    onDismissAttachmentError,
+    onNewChat,
     onSubmit,
 }: ChatComposerProps) {
     return (
@@ -87,7 +93,36 @@ export function ChatComposer({
                 >
                     {attachmentError && (
                         <Alert variant="destructive" className="mb-2">
-                            <AlertDescription>{attachmentError}</AlertDescription>
+                            <AlertCircle />
+                            <AlertTitle>Không thể đính kèm video</AlertTitle>
+                            <AlertDescription className="flex flex-col gap-2">
+                                <span>{attachmentError}</span>
+                                {activeVideoId && (
+                                    <div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="xs"
+                                            disabled={isSendingChat}
+                                            onClick={onNewChat}
+                                        >
+                                            <MessageSquarePlus data-icon="inline-start" />
+                                            Cuộc trò chuyện mới
+                                        </Button>
+                                    </div>
+                                )}
+                            </AlertDescription>
+                            <AlertAction>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label="Đóng thông báo"
+                                    onClick={onDismissAttachmentError}
+                                >
+                                    <X />
+                                </Button>
+                            </AlertAction>
                         </Alert>
                     )}
                     <input
@@ -156,12 +191,12 @@ export function ChatComposer({
                                 variant="ghost"
                                 size="icon-sm"
                                 className="shrink-0 text-muted-foreground hover:text-primary"
-                                onClick={() => fileInputRef.current?.click()}
+                                onClick={onAttachClick}
                                 disabled={isSendingChat}
                                 title="Đính kèm video"
                                 aria-label="Đính kèm video"
                             >
-                                <Paperclip data-icon="inline-start" />
+                                <Paperclip data-icon="center" />
                             </InputGroupButton>
                             <InputGroupButton
                                 type="submit"
@@ -174,11 +209,7 @@ export function ChatComposer({
                                     (!activeVideoId && !selectedVideoFile)
                                 }
                             >
-                                {isSendingChat ? (
-                                    <Spinner />
-                                ) : (
-                                    <Send data-icon="inline-start" />
-                                )}
+                                {isSendingChat ? <Spinner /> : <Send data-icon="inline-start" />}
                                 Gửi
                             </InputGroupButton>
                         </InputGroupAddon>

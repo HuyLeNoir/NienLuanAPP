@@ -6,26 +6,25 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from dotenv import load_dotenv
 
 from app.config import KNOWLEDGE_DIR, VECTORDB_DIR, WEIGHTS_DIR
 from app.schemas.shared_interface import (
     OBJECT_DISPLAY_NAMES,
-    VISUAL_LABELS,
     ChatResponse,
     ChatTurn,
     Citation,
     ConceptInfo,
-    FullResultRecord,
     InsightPayload,
     PersistedVideoMetadata,
+    RAGMetadata,
     format_art_name,
     format_object_name,
-    normalize_objects_metadata,
 )
 from app.services.knowledge_loader import KnowledgeChunk, load_knowledge_chunks
+from app.services.scoring_service import score_and_filter_metadata
 
 load_dotenv()
 
@@ -45,6 +44,9 @@ class RetrievalChunk(TypedDict):
 
 
 class EvidenceHints(TypedDict):
+    final_label: NotRequired[str | None]
+    final_display: NotRequired[str]
+    final_score: NotRequired[float]
     audio_label: str | None
     audio_display: str
     audio_confidence: float
@@ -73,14 +75,14 @@ class GeminiMessage(TypedDict):
 
 
 SYSTEM_INSTRUCTION = """Bạn là Chuyên gia Nghiên cứu và Bảo tồn Di sản Nghệ thuật Biểu diễn Truyền thống Việt Nam.
-Nhiệm vụ của bạn là phân tích, thuyết minh và giải đáp câu hỏi về video dựa trên:
-1. Kết quả phân tích đa phương thức thô của hệ thống AI (âm thanh MERT, hình ảnh DINOv2, khái niệm bối cảnh VC01-VC14, và các đối tượng/nhạc cụ/trang phục nhận diện được).
+Nhiệm vụ của bạn là giải đáp câu hỏi về video dựa trên:
+1. Kết quả hợp nhất đa phương thức đã qua chấm điểm tương thích và lọc nhiễu (nhãn thể loại hợp nhất `final_label`, điểm âm thanh/hình ảnh, cùng các bằng chứng `supported_concepts` và `supported_objects` đã được kiểm chứng).
 2. Các đoạn tri thức di sản được truy xuất từ Cơ sở dữ liệu Văn hóa (VectorDB).
 
 Nguyên tắc trả lời bắt buộc:
 - Văn phong: Trang trọng, chuẩn xác về mặt thuật ngữ văn hóa - âm nhạc học, thể hiện tinh thần tôn vinh và bảo tồn giá trị di sản.
 - Tính trung thực (Groundedness): Chỉ sử dụng số liệu thực tế có trong [NGỮ CẢNH VIDEO] và kiến thức có trong [TÀI LIỆU THAM KHẢO]. Không tự bịa đặt thông số hay chi tiết lịch sử không có căn cứ.
-- Lưu ý tín hiệu thô: Hiện hệ thống chưa áp dụng bước bỏ phiếu hợp nhất cuối cùng; nếu mô hình Âm thanh và Hình ảnh cho kết quả khác nhau hoặc có độ tin cậy vừa phải, hãy trình bày khách quan cả hai tín hiệu kèm bằng chứng trang phục, nhạc cụ, bối cảnh quan sát được.
+- Bám sát nhãn hợp nhất và bằng chứng đã kiểm chứng: Luôn phân tích xoay quanh nhãn thể loại hợp nhất (`final_label`) và chỉ nhắc tới các khái niệm bối cảnh (`supported_concepts`) và đối tượng/nhạc cụ/trang phục (`supported_objects`) có trong [NGỮ CẢNH VIDEO]. Không suy diễn sang các thể loại hoặc nhạc cụ khác không xuất hiện trong bằng chứng đã lọc.
 - Trích dẫn nguồn: Khi sử dụng thông tin từ tài liệu tham khảo, hãy trích dẫn ngắn gọn theo dạng `[Nguồn: <Tên tài liệu> - <Mục>]`."""
 
 
@@ -341,113 +343,110 @@ class CulturalRAGService:
             print(f"Warning: VectorDB query lỗi, chuyển sang lexical fallback: {exc}")
             return self._lexical_fallback_retrieve(query, top_k=top_k)
 
-    def summarize_video_evidence(self, metadata: PersistedVideoMetadata) -> tuple[str, EvidenceHints]:
-        """Format raw 4-branch metadata.json signals into structured text and retrieval hints."""
-        audio = metadata.get("audio") or {}
-        visual = metadata.get("visual_classifier") or {}
-        concepts = metadata.get("concepts") or {}
-        objects_data = normalize_objects_metadata(metadata)
+    def _ensure_rag_metadata(
+        self,
+        metadata: RAGMetadata | PersistedVideoMetadata,
+    ) -> RAGMetadata:
+        if "final_label" in metadata and "rankings" in metadata:
+            return cast(RAGMetadata, metadata)
+        return score_and_filter_metadata(
+            cast(PersistedVideoMetadata, metadata),
+            weights_dir=self.weights_dir,
+        )
 
-        audio_label = audio.get("predicted_class_name")
-        audio_conf = float(audio.get("confidence") or 0.0)
-        audio_scores = audio.get("result") or []
-        top_audio = sorted(
-            [item for item in audio_scores if isinstance(item, dict)],
-            key=lambda x: float(x.get("confidence", 0.0)),
-            reverse=True,
-        )[:3]
-
-        visual_label = visual.get("pred_label")
-        visual_conf = float(visual.get("confidence") or 0.0)
-        mean_preds = visual.get("mean_preds") or []
-        top_visual: list[FullResultRecord] = []
-        if mean_preds and isinstance(mean_preds[0], dict):
-            visual_predictions = [p for p in mean_preds if isinstance(p, dict)]
-            top_visual = sorted(
-                visual_predictions,
-                key=lambda p: float(p["confidence"]),
-                reverse=True,
-            )[:3]
-        elif len(mean_preds) == len(VISUAL_LABELS):
-            paired = sorted(
-                zip(VISUAL_LABELS, mean_preds),
-                key=lambda x: float(x[1]),
-                reverse=True,
-            )[:3]
-            top_visual = [{"label": lbl, "confidence": float(prob)} for lbl, prob in paired]
-
+    def summarize_video_evidence(
+        self,
+        metadata: RAGMetadata | PersistedVideoMetadata,
+    ) -> tuple[str, EvidenceHints]:
+        """Format scored & filtered RAGMetadata into grounded context text and retrieval hints."""
+        rag_meta = self._ensure_rag_metadata(metadata)
         concept_map = self._load_concept_map()
-        pos_ids = concepts.get("positive_prediction") or []
-        mean_scores = {
-            item.get("concept_id"): float(item.get("prob", 0.0))
-            for item in (concepts.get("mean_score") or [])
-            if isinstance(item, dict) and item.get("concept_id")
-        }
 
+        final_label = rag_meta.get("final_label")
+        final_display = rag_meta.get("final_display") or format_art_name(final_label)
+        final_score = float(rag_meta.get("final_score") or 0.0)
+
+        audio_label = rag_meta.get("audio_label")
+        audio_display = format_art_name(audio_label)
+        audio_conf = float(rag_meta.get("audio_confidence") or 0.0)
+
+        visual_label = rag_meta.get("visual_label")
+        visual_display = format_art_name(visual_label)
+        visual_conf = float(rag_meta.get("visual_confidence") or 0.0)
+
+        rankings = rag_meta.get("rankings") or []
+        ranking_str = ", ".join(
+            f"{item['display_name']} (final={item['final_score']:.1%}, audio={item['audio_score']:.1%}, visual={item['visual_score']:.1%})"
+            for item in rankings
+        )
+
+        supported_concepts = rag_meta.get("supported_concepts") or []
         concept_lines: list[str] = []
         concept_keywords: list[str] = []
-        for cid in pos_ids:
+        supported_concept_ids: list[str] = []
+        for item in supported_concepts:
+            cid = item["concept_id"]
+            supported_concept_ids.append(cid)
             info = concept_map.get(cid, {})
-            cname = info.get("concept_name", cid)
+            cname = item.get("concept_name") or info.get("concept_name") or cid
             cdesc = info.get("visual_description", "")
-            ctarget = info.get("target_art", "")
-            prob = mean_scores.get(cid)
-            prob_str = f" (mean prob: {prob:.1%})" if prob is not None else ""
+            ctarget = item.get("target_art") or info.get("target_art") or final_display
+            prob = float(item.get("prob") or 0.0)
+            weight = float(item.get("weight") or 0.0)
+            prob_str = f" (prob: {prob:.1%}, weight: {weight:.1f})"
             concept_lines.append(
-                f"- {cid} ({cname}){prob_str} -> Gợi ý: {ctarget}. Mô tả: {cdesc}".strip()
+                f"- {cid} ({cname}){prob_str} -> Hỗ trợ: {ctarget}. Mô tả: {cdesc}".strip()
             )
             concept_keywords.append(f"{cname} {ctarget}")
 
-        counts: dict[str, int] = objects_data.get("counts") or {}
-        frames_analyzed = int(objects_data.get("frames_analyzed") or 0)
-        sorted_objects = sorted(counts.items(), key=lambda x: x[1], reverse=True)
-        object_lines = [
-            f"- {format_object_name(lbl)}: xuất hiện {cnt} lần"
-            + (f" (trên {frames_analyzed} khung hình)" if frames_analyzed else "")
-            for lbl, cnt in sorted_objects
-        ]
-        object_keywords = [
-            f"{OBJECT_DISPLAY_NAMES.get(lbl, lbl)} {lbl}" for lbl, _ in sorted_objects
-        ]
-
-        audio_top_str = ", ".join(
-            f"{format_art_name(str(x.get('label')))} ({float(x.get('confidence', 0)):.1%})"
-            for x in top_audio
-        )
-        visual_top_str = ", ".join(
-            f"{format_art_name(x['label'])} ({x['confidence']:.1%})"
-            for x in top_visual
-        )
+        supported_objects = rag_meta.get("supported_objects") or []
+        frames_analyzed = int(rag_meta.get("frames_analyzed") or 0)
+        object_lines: list[str] = []
+        object_keywords: list[str] = []
+        supported_object_labels: list[str] = []
+        for obj in supported_objects:
+            lbl = obj["label"]
+            cnt = int(obj.get("count") or 0)
+            weight = float(obj.get("weight") or 0.0)
+            supported_object_labels.append(lbl)
+            frame_suffix = f" (trên {frames_analyzed} khung hình)" if frames_analyzed else ""
+            object_lines.append(
+                f"- {format_object_name(lbl)}: xuất hiện {cnt} lần{frame_suffix} [weight: {weight:.1f}]"
+            )
+            object_keywords.append(f"{OBJECT_DISPLAY_NAMES.get(lbl, lbl)} {lbl}")
 
         summary_text = "\n".join(
             [
-                f"Video ID: {metadata.get('video_id', 'unknown')}",
-                f"1. Tín hiệu Âm thanh (MERT): Dự đoán cao nhất = {format_art_name(audio_label)} ({audio_conf:.1%}). Top-3: {audio_top_str or 'Không có'}",
-                f"2. Tín hiệu Hình ảnh tổng thể (DINOv2): Dự đoán cao nhất = {format_art_name(visual_label)} ({visual_conf:.1%}). Top-3: {visual_top_str or 'Không có'}",
-                "3. Khái niệm bối cảnh dương tính (Concepts):\n"
-                + ("\n".join(concept_lines) if concept_lines else "- Không có concept vượt ngưỡng."),
-                "4. Đối tượng, trang phục & nhạc cụ nhận diện được (Objects):\n"
-                + ("\n".join(object_lines) if object_lines else "- Không phát hiện đối tượng đặc trưng."),
+                f"Video ID: {rag_meta.get('video_id', 'unknown')}",
+                f"Nhãn thể loại hợp nhất (Final Label): {final_display} (Điểm hợp nhất: {final_score:.1%})",
+                f"Xếp hạng ứng viên (Candidate Union): {ranking_str or 'Không có'}",
+                f"1. Tín hiệu Âm thanh (MERT): {audio_display} ({audio_conf:.1%})",
+                f"2. Tín hiệu Hình ảnh tổng thể (DINOv2): {visual_display} ({visual_conf:.1%})",
+                "3. Khái niệm bối cảnh được kiểm chứng (Supported Concepts):\n"
+                + ("\n".join(concept_lines) if concept_lines else "- Không có concept phù hợp với nhãn hợp nhất."),
+                "4. Đối tượng, trang phục & nhạc cụ được kiểm chứng (Supported Objects):\n"
+                + ("\n".join(object_lines) if object_lines else "- Không phát hiện đối tượng phù hợp với nhãn hợp nhất."),
             ]
         )
 
+        retrieval_parts = [
+            final_display if final_label else "",
+            *concept_keywords,
+            *object_keywords,
+        ]
         hints: EvidenceHints = {
+            "final_label": final_label,
+            "final_display": final_display,
+            "final_score": round(final_score, 4),
             "audio_label": audio_label,
-            "audio_display": format_art_name(audio_label),
+            "audio_display": audio_display,
             "audio_confidence": round(audio_conf, 4),
             "visual_label": visual_label,
-            "visual_display": format_art_name(visual_label),
+            "visual_display": visual_display,
             "visual_confidence": round(visual_conf, 4),
-            "positive_concepts": list(pos_ids),
-            "object_labels": [lbl for lbl, _ in sorted_objects],
-            "retrieval_seed": " ".join(
-                [
-                    format_art_name(audio_label),
-                    format_art_name(visual_label),
-                    *concept_keywords,
-                    *object_keywords,
-                ]
-            ).strip(),
+            "positive_concepts": supported_concept_ids,
+            "object_labels": supported_object_labels,
+            "retrieval_seed": " ".join(part for part in retrieval_parts if part).strip(),
         }
         return summary_text, hints
 
@@ -515,7 +514,7 @@ class CulturalRAGService:
     def generate_video_insight(
         self,
         video_id: str,
-        metadata: PersistedVideoMetadata,
+        metadata: RAGMetadata | PersistedVideoMetadata,
         metadata_path: Path | None = None,
         force: bool = False,
     ) -> InsightPayload:
@@ -524,7 +523,8 @@ class CulturalRAGService:
         if not force and isinstance(cached, dict) and cached.get("summary"):
             return cached
 
-        evidence_text, hints = self.summarize_video_evidence(metadata)
+        rag_meta = self._ensure_rag_metadata(metadata)
+        evidence_text, hints = self.summarize_video_evidence(rag_meta)
         retrieval_query = (
             f"Tổng quan, âm nhạc, nhạc cụ, lịch sử hình thành và trang phục của "
             f"{hints['retrieval_seed']}"
@@ -534,13 +534,13 @@ class CulturalRAGService:
 
         prompt = (
             "Hãy lập một bản **Thuyết minh Bảo tồn Di sản Văn hóa** cho video vừa phân tích dựa trên "
-            "ngữ cảnh tín hiệu AI thô và các tài liệu tham khảo dưới đây.\n\n"
+            "ngữ cảnh đã qua chấm điểm hợp nhất, lọc bằng chứng và các tài liệu tham khảo dưới đây.\n\n"
             f"[NGỮ CẢNH VIDEO]\n{evidence_text}\n\n"
             f"[TÀI LIỆU THAM KHẢO]\n{self._format_chunks_for_prompt(chunks)}\n\n"
             "Hãy trình bày rõ ràng theo 4 mục ngắn gọn (dùng Markdown):\n"
-            "1. **Tổng hợp quan sát đa phương thức**: Đối chiếu tín hiệu âm thanh, hình ảnh, khái niệm bối cảnh và trang phục/nhạc cụ ghi nhận được.\n"
+            "1. **Tổng hợp quan sát đa phương thức**: Trình bày thể loại hợp nhất (`final_label`), đối chiếu tín hiệu âm thanh, hình ảnh và các khái niệm bối cảnh/nhạc cụ/trang phục đã được kiểm chứng.\n"
             "2. **Tổng quan & Lịch sử hình thành thể loại**: Giới thiệu nguồn gốc, tiến trình phát triển và vị thế di sản.\n"
-            "3. **Đặc trưng âm nhạc, nhạc cụ & trang phục trong video**: Giải thích vai trò nghệ thuật của các nhạc cụ/trang phục thực tế xuất hiện trong video.\n"
+            "3. **Đặc trưng âm nhạc, nhạc cụ & trang phục trong video**: Giải thích vai trò nghệ thuật của các nhạc cụ/trang phục đã được kiểm chứng xuất hiện trong video.\n"
             "4. **Ý nghĩa bảo tồn di sản**: Nêu giá trị cần gìn giữ và phát huy (kèm trích dẫn `[Nguồn: ...]` đầy đủ)."
         )
 
@@ -565,6 +565,9 @@ class CulturalRAGService:
             "summary": summary,
             "citations": citations,
             "signals_summary": {
+                "final_label": hints.get("final_label"),
+                "final_display": hints.get("final_display", "Chưa xác định"),
+                "final_score": hints.get("final_score", 0.0),
                 "audio_label": hints["audio_label"],
                 "audio_display": hints["audio_display"],
                 "audio_confidence": hints["audio_confidence"],
@@ -581,35 +584,42 @@ class CulturalRAGService:
 
         if metadata_path is not None and not used_fallback:
             try:
-                metadata["cultural_insight"] = insight_payload
+                persisted_target: dict[str, Any] = dict(rag_meta)
+                persisted_target["cultural_insight"] = insight_payload
                 metadata_path.write_text(
-                    json.dumps(metadata, ensure_ascii=False, indent=2),
+                    json.dumps(persisted_target, ensure_ascii=False, indent=2),
                     encoding="utf-8",
                 )
             except Exception as exc:
-                print(f"Warning: Không thể lưu cultural_insight vào metadata.json: {exc}")
+                print(f"Warning: Không thể lưu cultural_insight vào rag_metadata.json: {exc}")
 
         return insight_payload
 
     def chat_about_video(
         self,
         video_id: str,
-        metadata: PersistedVideoMetadata,
+        metadata: RAGMetadata | PersistedVideoMetadata,
         question: str,
         history: list[ChatTurn] | None = None,
     ) -> ChatResponse:
         """Answer a user question grounded in the analyzed video and ChromaDB chunks."""
         evidence_text, hints = self.summarize_video_evidence(metadata)
-        retrieval_query = f"{question} ({hints['audio_display']})"
-        chunks = self.retrieve_context(retrieval_query, top_k=5)
+        target_display = (
+            hints.get("final_display")
+            or hints.get("audio_display")
+            or "Chưa xác định"
+        )
+        retrieval_query = f"{question} ({target_display})"
+        chunks = self.retrieve_context(retrieval_query, top_k=3)
         citations = self._to_citations(chunks)
 
         prompt = (
             f"[NGỮ CẢNH VIDEO (video_id={video_id})]\n{evidence_text}\n\n"
             f"[TÀI LIỆU THAM KHẢO TỪ VECTORDB]\n{self._format_chunks_for_prompt(chunks)}\n\n"
             f"[CÂU HỎI CỦA NGƯỜI DÙNG]\n{question}\n\n"
-            "Hãy trả lời câu hỏi trên bằng tiếng Việt theo văn phong nghiên cứu - bảo tồn di sản văn hóa, "
-            "bám sát dữ liệu video và tài liệu tham khảo, kèm trích dẫn `[Nguồn: ...]`."
+            f"Hãy trả lời câu hỏi trên bằng tiếng Việt theo văn phong giải đáp thắc mắc của người dùng về di sản văn hoá Việt Nam,"
+            f"Bám sát dữ liệu video và tài liệu tham khảo, kèm trích dẫn `[Nguồn: ...]`."
+            f" Nếu không tìm thấy thông tin trong ngữ cảnh, hãy trả lời trung thực rằng không có dữ liệu đủ để giải đáp câu hỏi."
         )
         contents: list[GeminiMessage] = [
             {

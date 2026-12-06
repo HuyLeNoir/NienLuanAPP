@@ -218,3 +218,159 @@ def test_chat_uses_message_history_and_audio_display_for_retrieval(
     assert "Ý nghĩa của cồng chiêng?" in gemini_contents[2]["parts"][0]["text"]
     assert "Video này thuộc thể loại nào?" not in gemini_contents[2]["parts"][0]["text"]
     assert response["answer"] == "Câu trả lời"
+
+
+def test_summarize_video_evidence_with_rag_metadata_excludes_filtered_noise(tmp_path: Path):
+    service = CulturalRAGService(
+        knowledge_dir=KNOWLEDGE_DIR,
+        vectordb_dir=tmp_path / "vectordb_rag_meta",
+        weights_dir=WEIGHTS_DIR,
+    )
+    rag_metadata = {
+        "video_id": "vid_filtered",
+        "final_label": "NhaNhacCungDinhHue",
+        "final_display": "Nhã nhạc cung đình Huế",
+        "final_score": 0.925,
+        "weights": {"audio": 0.5, "visual": 0.5},
+        "candidate_union": ["NhaNhacCungDinhHue", "QuanHoBacNinh"],
+        "rankings": [
+            {
+                "label": "NhaNhacCungDinhHue",
+                "display_name": "Nhã nhạc cung đình Huế",
+                "from_audio": True,
+                "from_visual": True,
+                "audio_score": 0.85,
+                "visual_score": 1.0,
+                "concept_score": 1.0,
+                "object_score": 1.0,
+                "final_score": 0.925,
+                "matched_concepts": ["VC01", "VC06"],
+                "matched_objects": ["trangphuc_cungdinh_vucong", "dan_ty_ba"],
+            }
+        ],
+        "supported_concepts": [
+            {
+                "concept_id": "VC01",
+                "concept_name": "Bối cảnh hoàng tộc Huế",
+                "weight": 1.0,
+                "prob": 0.74,
+                "target_art": "Nhã nhạc cung đình Huế",
+            },
+            {
+                "concept_id": "VC06",
+                "concept_name": "Dàn nhạc công",
+                "weight": 1.0,
+                "prob": 0.65,
+                "target_art": "Nhã nhạc cung đình Huế",
+            },
+        ],
+        "supported_objects": [
+            {
+                "label": "trangphuc_cungdinh_vucong",
+                "display_name": "Trang phục vũ công cung đình",
+                "count": 8,
+                "weight": 1.0,
+            },
+            {
+                "label": "dan_ty_ba",
+                "display_name": "Đàn tỳ bà",
+                "count": 4,
+                "weight": 0.8,
+            },
+        ],
+        "filtered_out_concepts": ["VC08"],
+        "filtered_out_objects": ["dan_day"],
+        "generated_at": "2026-12-06T00:00:00+00:00",
+        "audio_label": "NhaNhacCungDinhHue",
+        "audio_confidence": 0.85,
+        "visual_label": "NhaNhacCungDinhHue",
+        "visual_confidence": 0.79,
+        "frames_analyzed": 10,
+    }
+
+    summary_text, hints = service.summarize_video_evidence(rag_metadata)
+
+    assert "Nhã nhạc cung đình Huế" in summary_text
+    assert "VC01" in summary_text
+    assert "trangphuc_cungdinh_vucong" in summary_text
+    assert "VC08" not in summary_text
+    assert "dan_day" not in summary_text
+    assert "VC08" not in hints["retrieval_seed"]
+    assert "dan_day" not in hints["retrieval_seed"]
+    assert hints["final_label"] == "NhaNhacCungDinhHue"
+    assert hints["final_display"] == "Nhã nhạc cung đình Huế"
+    assert hints["positive_concepts"] == ["VC01", "VC06"]
+    assert hints["object_labels"] == ["trangphuc_cungdinh_vucong", "dan_ty_ba"]
+
+
+def test_chat_uses_final_display_from_rag_metadata(tmp_path: Path, monkeypatch):
+    service = CulturalRAGService(
+        knowledge_dir=KNOWLEDGE_DIR,
+        vectordb_dir=tmp_path / "vectordb_final_display",
+        weights_dir=WEIGHTS_DIR,
+    )
+    retrieval_queries: list[str] = []
+    monkeypatch.setattr(
+        service,
+        "retrieve_context",
+        lambda query, top_k: retrieval_queries.append(query) or [],
+    )
+    monkeypatch.setattr(
+        service,
+        "_call_gemini",
+        lambda contents: ("Câu trả lời chuẩn", "test-model"),
+    )
+
+    rag_meta = {
+        "video_id": "vid_quanho",
+        "final_label": "QuanHoBacNinh",
+        "final_display": "Dân ca Quan họ Bắc Ninh",
+        "final_score": 0.72,
+        "weights": {"audio": 0.5, "visual": 0.5},
+        "candidate_union": ["CongChiengTayNguyen", "QuanHoBacNinh"],
+        "rankings": [
+            {
+                "label": "QuanHoBacNinh",
+                "display_name": "Dân ca Quan họ Bắc Ninh",
+                "from_audio": True,
+                "from_visual": True,
+                "audio_score": 0.44,
+                "visual_score": 1.0,
+                "concept_score": 1.0,
+                "object_score": 1.0,
+                "final_score": 0.72,
+                "matched_concepts": ["VC08"],
+                "matched_objects": ["non_quai_thau"],
+            }
+        ],
+        "supported_concepts": [
+            {
+                "concept_id": "VC08",
+                "concept_name": "Cặp liền anh-liền chị",
+                "weight": 1.0,
+                "prob": 0.85,
+                "target_art": "Quan họ Bắc Ninh",
+            }
+        ],
+        "supported_objects": [
+            {
+                "label": "non_quai_thau",
+                "display_name": "Nón quai thao",
+                "count": 5,
+                "weight": 1.0,
+            }
+        ],
+        "filtered_out_concepts": [],
+        "filtered_out_objects": [],
+        "generated_at": "2026-12-06T00:00:00+00:00",
+        "audio_label": "CongChiengTayNguyen",
+        "audio_confidence": 0.48,
+        "visual_label": "QuanHoBacNinh",
+        "visual_confidence": 0.72,
+        "frames_analyzed": 10,
+    }
+
+    res = service.chat_about_video("vid_quanho", rag_meta, "Trang phục này là gì?")
+    assert retrieval_queries == ["Trang phục này là gì? (Dân ca Quan họ Bắc Ninh)"]
+    assert res["answer"] == "Câu trả lời chuẩn"
+

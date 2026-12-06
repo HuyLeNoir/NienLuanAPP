@@ -14,12 +14,32 @@ VISUAL_LABELS: tuple[str, ...] = (
     "CaTru",
 )
 
+CANONICAL_LABEL_ALIASES: dict[str, str] = {
+    "DonCaTaiTu": "DonCaTaiTu",
+    "HatXoan": "HatXoan",
+    "HatXoanPhuTho": "HatXoan",
+    "NhaNhacCungDinhHue": "NhaNhacCungDinhHue",
+    "CongChiengTayNguyen": "CongChiengTayNguyen",
+    "CongChienTayNguyen": "CongChiengTayNguyen",
+    "QuanHoBacNinh": "QuanHoBacNinh",
+    "QuanHo": "QuanHoBacNinh",
+    "CaTru": "CaTru",
+}
+
+CANONICAL_OBJECT_ALIASES: dict[str, str] = {
+    "ttrangphuc_nuhatxoan": "trangphuc_nuhatxoan",
+    "trangphuc_namhatxoan2": "trangphuc_namhatxoan",
+    "ti_ba": "dan_ty_ba",
+    "dan_nhi": "dan_co",
+}
+
 CANONICAL_DISPLAY_NAMES: dict[str, str] = {
     "DonCaTaiTu": "Đờn ca tài tử Nam Bộ",
     "HatXoan": "Hát Xoan Phú Thọ",
     "HatXoanPhuTho": "Hát Xoan Phú Thọ",
     "NhaNhacCungDinhHue": "Nhã nhạc cung đình Huế",
     "CongChiengTayNguyen": "Không gian văn hóa Cồng chiêng Tây Nguyên",
+    "CongChienTayNguyen": "Không gian văn hóa Cồng chiêng Tây Nguyên",
     "QuanHoBacNinh": "Dân ca Quan họ Bắc Ninh",
     "QuanHo": "Dân ca Quan họ Bắc Ninh",
     "CaTru": "Ca trù",
@@ -149,6 +169,9 @@ class InsightSignalsSummary(TypedDict):
     visual_confidence: float
     positive_concepts: list[str]
     object_labels: list[str]
+    final_label: NotRequired[str | None]
+    final_display: NotRequired[str]
+    final_score: NotRequired[float]
 
 
 class InsightPayload(TypedDict, total=False):
@@ -174,6 +197,61 @@ class ChatResponse(TypedDict):
     used_fallback: bool
 
 
+class FusionWeights(TypedDict):
+    audio: float
+    visual: float
+
+
+class CandidateScoreDetail(TypedDict):
+    label: str
+    display_name: str
+    from_audio: bool
+    from_visual: bool
+    audio_score: float
+    visual_score: float
+    concept_score: float
+    object_score: float
+    final_score: float
+    matched_concepts: list[str]
+    matched_objects: list[str]
+
+
+class SupportedConceptEvidence(TypedDict):
+    concept_id: str
+    concept_name: str
+    weight: float
+    prob: float
+    target_art: str
+
+
+class SupportedObjectEvidence(TypedDict):
+    label: str
+    display_name: str
+    count: int
+    weight: float
+
+
+class RAGMetadata(TypedDict):
+    video_id: str
+    final_label: str | None
+    final_display: str
+    final_score: float
+    weights: FusionWeights
+    candidate_union: list[str]
+    rankings: list[CandidateScoreDetail]
+    supported_concepts: list[SupportedConceptEvidence]
+    supported_objects: list[SupportedObjectEvidence]
+    filtered_out_concepts: list[str]
+    filtered_out_objects: list[str]
+    generated_at: str
+    audio_label: NotRequired[str | None]
+    audio_confidence: NotRequired[float]
+    visual_label: NotRequired[str | None]
+    visual_confidence: NotRequired[float]
+    frames_analyzed: NotRequired[int]
+    cultural_insight: NotRequired[InsightPayload]
+
+
 class PersistedVideoMetadata(TypedDict, total=False):
     video_id: str
     audio: AudioMetadata
@@ -192,6 +270,29 @@ class PipelineAnalysisResult(TypedDict):
     concepts: ConceptMetadata
 
 
+_LOWER_LABEL_ALIASES: dict[str, str] = {
+    key.lower(): value for key, value in CANONICAL_LABEL_ALIASES.items()
+}
+
+
+def normalize_art_label(label: str | None) -> str | None:
+    """Normalize an art-type label or alias to its canonical VISUAL_LABELS name."""
+    if label is None:
+        return None
+    cleaned = label.strip()
+    if not cleaned:
+        return None
+    if cleaned in CANONICAL_LABEL_ALIASES:
+        return CANONICAL_LABEL_ALIASES[cleaned]
+    return _LOWER_LABEL_ALIASES.get(cleaned.lower(), cleaned)
+
+
+def normalize_object_label(label: str) -> str:
+    """Normalize an object/costume label or typo alias to its canonical key."""
+    cleaned = label.strip()
+    return CANONICAL_OBJECT_ALIASES.get(cleaned, cleaned)
+
+
 def normalize_objects_metadata(metadata: Mapping[str, Any]) -> ObjectsMetadata:
     """Return objects metadata supporting both canonical `objects` and legacy `object` keys."""
     raw = metadata.get("objects") or metadata.get("object") or {}
@@ -200,12 +301,14 @@ def normalize_objects_metadata(metadata: Mapping[str, Any]) -> ObjectsMetadata:
 
 def format_art_name(label: str | None) -> str:
     """Map canonical art label to Vietnamese display name."""
-    if not label:
+    normalized = normalize_art_label(label)
+    if not normalized:
         return "Chưa xác định"
-    return CANONICAL_DISPLAY_NAMES.get(label, label)
+    return CANONICAL_DISPLAY_NAMES.get(normalized, normalized)
 
 
 def format_object_name(label: str) -> str:
     """Map object/clothing class label to Vietnamese display name."""
-    vi = OBJECT_DISPLAY_NAMES.get(label)
-    return f"{vi} (`{label}`)" if vi else f"`{label}`"
+    normalized = normalize_object_label(label)
+    vi = OBJECT_DISPLAY_NAMES.get(normalized) or OBJECT_DISPLAY_NAMES.get(label)
+    return f"{vi} (`{normalized}`)" if vi else f"`{normalized}`"

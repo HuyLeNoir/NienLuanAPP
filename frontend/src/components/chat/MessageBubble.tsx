@@ -1,40 +1,12 @@
-import {
-    AlertCircle,
-    Bot,
-    CheckCircle,
-    Film,
-    RotateCcw,
-    Sparkles,
-    User,
-} from "lucide-react";
-import {
-    CulturalInsight,
-    ConversationMessageDto,
-    VideoMetadata,
-    getStreamUrl,
-} from "@/lib/api";
+import { AlertCircle, Bot, CheckCircle, Film, RotateCcw, Sparkles, User } from "lucide-react";
+import { CulturalInsight, ConversationMessageDto, VideoMetadata, getStreamUrl } from "@/lib/api";
 import { cn, formatBytes, formatSeconds } from "@/lib/utils";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
-import {
-    CitationList,
-    CulturalInsightCard,
-    FormattedHeritageText,
-} from "@/components/CulturalInsightCard";
+import { CitationList, FormattedHeritageText } from "@/components/CulturalInsightCard";
 import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import {
-    Message,
-    MessageAvatar,
-    MessageContent,
-    MessageFooter,
-} from "@/components/ui/message";
+import { Message, MessageAvatar, MessageContent, MessageFooter } from "@/components/ui/message";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -86,16 +58,7 @@ function VideoCard({ video }: { video: VideoMetadata }) {
     );
 }
 
-export function MessageBubble({
-    message,
-    onRetry,
-    isAnalyzing,
-    raw_json,
-    insight,
-    isInsightLoading,
-    insightError,
-    onRegenerateInsight,
-}: MessageBubbleProps) {
+export function MessageBubble({ message, onRetry, isAnalyzing, raw_json }: MessageBubbleProps) {
     const isUser = message.role === "user";
     const isFailure =
         message.type === "result" &&
@@ -110,11 +73,7 @@ export function MessageBubble({
                         isUser ? "bg-primary" : "bg-muted border border-border text-foreground",
                     )}
                 >
-                    {isUser ? (
-                        <User />
-                    ) : (
-                        <Bot className="text-foreground" />
-                    )}
+                    {isUser ? <User /> : <Bot className="text-foreground" />}
                 </div>
             </MessageAvatar>
 
@@ -127,9 +86,7 @@ export function MessageBubble({
                                     <Film />
                                 </AttachmentMedia>
                                 <AttachmentContent>
-                                    <AttachmentTitle>
-                                        {message.attachment.name}
-                                    </AttachmentTitle>
+                                    <AttachmentTitle>{message.attachment.name}</AttachmentTitle>
                                     <AttachmentDescription>
                                         {formatBytes(message.attachment.sizeBytes)}
                                     </AttachmentDescription>
@@ -177,9 +134,7 @@ export function MessageBubble({
                                 : "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300",
                         )}
                     >
-                        <MarkerIcon>
-                            {isFailure ? <AlertCircle /> : <CheckCircle />}
-                        </MarkerIcon>
+                        <MarkerIcon>{isFailure ? <AlertCircle /> : <CheckCircle />}</MarkerIcon>
                         <MarkerContent>{message.text}</MarkerContent>
                     </Marker>
                 )}
@@ -221,16 +176,6 @@ export function MessageBubble({
                             </div>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4 pt-2">
-                            <CulturalInsightCard
-                                insight={insight}
-                                isLoading={isInsightLoading}
-                                error={insightError}
-                                onRegenerate={
-                                    message.videoId && onRegenerateInsight
-                                        ? () => onRegenerateInsight(message.videoId!)
-                                        : undefined
-                                }
-                            />
                             <EvidenceGallery
                                 analysis={message.analysis}
                                 videoId={message.videoId}
