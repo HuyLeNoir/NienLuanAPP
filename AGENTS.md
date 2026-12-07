@@ -1,159 +1,172 @@
-# AGENTS.md - Hướng Dẫn & Tổng Quan Dự Án Cho AI Agents
+# AGENTS.md - AI Agent Architecture & Development Guide
 
-> Tài liệu này được biên soạn để cung cấp toàn bộ bức tranh kiến trúc, luồng dữ liệu, cấu trúc mã nguồn và quy ước phát triển cho các AI Coding Agents trong các phiên làm việc tiếp theo mà không cần thăm dò lại dự án từ đầu.
-
----
-
-## 1. Tổng Quan Dự Án (Overview)
-
-- **Tên dự án**: VisionAI Studio / Chatbot Phân tích Nghệ thuật Biểu diễn Truyền thống (Niên luận ngành KHMT - B2308360).
-- **Mục tiêu**: Nền tảng AI hỗ trợ người dùng tải lên video nghệ thuật biểu diễn Việt Nam ( Đờn ca tài tử, Nhã nhạc cung đình Huế, Dân ca Quan họ Bắc ninh, Cồng chiên tây nguyên, Hát Xoan và Ca Trù), sau đó tự động phân tích đa phương thức (Multi-modal) thông qua 3 mô hình AI chuyên biệt (Âm thanh, Trang phục & Nhạc cụ, Khái niệm hình ảnh).
-- **Trạng thái hiện tại**: Đã tích hợp pipeline phân tích video, thư viện ảnh bằng chứng (Evidence Mini Gallery & Lightbox), cùng RAG chat. Người dùng đính kèm video và câu hỏi trong composer; hệ thống tải video lên, phân tích, hiển thị kết quả rồi mới gửi câu hỏi tới RAG.
+> Comprehensive overview of system architecture, data flows, codebase layout, and development conventions for AI Coding Agents to avoid redundant repository exploration.
 
 ---
 
-## 2. Techstack & Môi Trường
+## 1. Project Overview
+
+- **Project Name**: VisionAI Studio / Traditional Performing Arts Analysis Chatbot (CS Capstone - B2308360).
+- **Objective**: Multimodal AI platform for analyzing Vietnamese performing arts videos (Đờn ca tài tử, Nhã nhạc cung đình Huế, Dân ca Quan họ Bắc Ninh, Cồng chiêng Tây Nguyên, Hát Xoan, Ca Trù) using 3 specialized AI models (Audio, Costumes & Instruments, Visual Concepts).
+- **Current Status**: Integrated video inference pipeline, Evidence Mini Gallery & Lightbox, and RAG chat. Users attach a video and prompt in the composer; the system uploads, analyzes, displays results, and then queries RAG.
+
+---
+
+## 2. Tech Stack & Environment
 
 - **Frontend**:
     - Framework: Next.js (App Router, React 19, TypeScript).
     - UI & Styling: Tailwind CSS v4, Lucide React, Shadcn/ui & `@base-ui/react`.
-    - Port mặc định: `http://localhost:3000`.
-    - Khởi động: `start_frontend.bat` hoặc `cd frontend && npm run dev`.
+    - Default Port: `http://localhost:3000`.
+    - Start: `start_frontend.bat` or `cd frontend && npm run dev`.
 - **Backend**:
     - Framework: FastAPI, Uvicorn, Python 3.11+.
-    - Thư viện AI / CV: PyTorch, Torchaudio, Torchvision, OpenCV (`opencv-python`), `inference-sdk` (Roboflow Serverless Workflow), `pycocotools` (decode RLE masks), PIL, NumPy.
-    - Port mặc định: `http://localhost:8000`.
-    - Khởi động: `start_backend.bat` hoặc `cd backend && venv\Scripts\activate && python run.py`.
-    - Biến môi trường (`backend/.env`):
-        - `ROBOFLOW_API_KEY`: API key của Roboflow Inference.
+    - AI / CV Libraries: PyTorch, Torchaudio, Torchvision, OpenCV (`opencv-python`), `inference-sdk` (Roboflow Serverless Workflow), `pycocotools` (RLE mask decoding), PIL, NumPy.
+    - Default Port: `http://localhost:8000`.
+    - Start: `start_backend.bat` or `cd backend && venv\Scripts\activate && python run.py`.
+    - Env Vars (`backend/.env`):
+        - `ROBOFLOW_API_KEY`: Roboflow Inference API key.
         - `ROBOFLOW_WORKSPACE`: `huy-le-2fltn`.
         - `ROBOFLOW_WORKFLOW`: `trangphucvadaocu-vtrangphucvadaocu-2-yolov8s-t1-logic`.
-        - `FFMPEG_DLL_DIR`: Đường dẫn chứa file DLL FFmpeg full-shared (hỗ trợ `torchaudio.load` trên Windows).
+        - `FFMPEG_DLL_DIR`: Path to FFmpeg full-shared DLLs (required for `torchaudio.load` on Windows).
 
 ---
 
-## 3. Cấu Trúc Mã Nguồn (Directory Structure)
+## 3. Directory Structure
 
 ```text
 NienLuanAPP/
-├── AGENTS.md                   # Tài liệu chỉ dẫn dành cho AI Agents
-├── README.md                   # Tài liệu dự án chung
-├── start_backend.bat           # Script khởi chạy FastAPI Backend
-├── start_frontend.bat          # Script khởi chạy Next.js Frontend
+├── AGENTS.md                   # AI Agent instructions & project overview
+├── README.md                   # General project documentation
+├── start_backend.bat           # FastAPI backend startup script
+├── start_frontend.bat          # Next.js frontend startup script
 │
 ├── backend/
 │   ├── app/
-│   │   ├── main.py             # FastAPI entrypoint, cấu hình CORS, static mounts
-│   │   ├── config.py           # Cấu hình đường dẫn (BASE_DIR, UPLOAD_DIR, PROCESSED_DIR,...)
+│   │   ├── main.py             # FastAPI entrypoint, CORS config, static mounts
+│   │   ├── config.py           # Path constants (BASE_DIR, UPLOAD_DIR, PROCESSED_DIR, etc.)
 │   │   ├── routes/
-│   │   │   └── video.py        # Router API video: upload, analyze, stream video gốc/processed
+│   │   │   └── video.py        # Video API router: upload, analyze, raw/processed streaming
 │   │   ├── schemas/
-│   │   │   └── video.py        # Pydantic schemas (VideoMetadata,...)
+│   │   │   └── video.py        # Pydantic schemas (VideoMetadata, etc.)
 │   │   └── services/
-│   │       ├── ai_pipeline.py  # VideoInferencePipeline (Load và chạy 3 mô hình)
-│   │       └── video_service.py# Xử lý I/O video, đọc metadata (fps, duration, resolution, size)
-│   ├── processed/              # Lưu các frame đã qua xử lý theo video_id
+│   │       ├── ai_pipeline.py  # VideoInferencePipeline (loads and runs 3 AI models)
+│   │       └── video_service.py# Video I/O & metadata extraction (fps, duration, resolution, size)
+│   ├── processed/              # Processed frames organized by video_id
 │   │   └── <video_id>/
-│   │       ├── frames/         # Frame dạng ảnh JPG (frame_000000.jpg,...) đã vẽ bbox/mask
-│   │       └── metadata.json   # Chi tiết phát hiện của từng frame và tổng số lượng class
+│   │       ├── frames/         # Annotated JPG frames (frame_000000.jpg, etc.) with bbox/mask
+│   │       └── metadata.json   # Per-frame detection details & total class counts
 │   ├── storage/
-│   │   ├── uploads/            # Video gốc người dùng tải lên (<video_id>.mp4) & videos_meta.json
-│   │   └── outputs/            # Video đã được ghép lại sau xử lý (nếu có)
-│   ├── weights/                # Trọng số mô hình AI & Vocab
-│   │   ├── audio_resnet18_checkpoint.pth # Checkpoint mô hình phân loại âm thanh
-│   │   ├── classifier.pth                # Linear classifier đầu ra của DINOv2
-│   │   └── concept_vocab.json            # Từ điển concept mô tả văn hóa
-│   ├── pipelines/              # Các script / notebook thử nghiệm mô hình
-│   └── run.py                  # Script chạy Uvicorn server (host 0.0.0.0, port 8000)
+│   │   ├── uploads/            # Raw uploaded videos (<video_id>.mp4) & videos_meta.json
+│   │   └── outputs/            # Re-encoded/stitched output videos (if applicable)
+│   ├── weights/                # Model checkpoints & vocabularies
+│   │   ├── audio_resnet18_checkpoint.pth # Audio classification checkpoint
+│   │   ├── classifier.pth                # Trained DINOv2 linear classifier head
+│   │   └── concept_vocab.json            # Cultural concept label dictionary
+│   ├── pipelines/              # Experimental model scripts & notebooks
+│   └── run.py                  # Uvicorn server runner (host 0.0.0.0, port 8000)
 │
 └── frontend/
     ├── src/
     │   ├── app/
     │   │   ├── layout.tsx      # Root Layout
-    │   │   ├── globals.css     # CSS toàn cục (Tailwind v4)
-    │   │   ├── page.tsx        # Chat mới
-    │   │   └── [video_id]/page.tsx # Hội thoại theo video
+    │   │   ├── globals.css     # Global CSS (Tailwind v4)
+    │   │   ├── page.tsx        # New chat page
+    │   │   └── [video_id]/page.tsx # Video-specific chat thread
     │   ├── components/
-    │   │   ├── chat/                # ChatWorkspace và MessageBubble
-    │   │   ├── VideoUploadZone.tsx  # Component upload độc lập (không dùng trong composer chat)
-    │   │   ├── EvidenceGallery.tsx  # Mini Gallery hiển thị các frame từ processed, phóng to Lightbox
-    │   │   └── ui/                  # Shadcn UI primitives (button, card, slider, badge, field,...)
+    │   │   ├── chat/                # ChatWorkspace & MessageBubble
+    │   │   ├── VideoUploadZone.tsx  # Standalone upload component (unused in chat composer)
+    │   │   ├── EvidenceGallery.tsx  # Mini Gallery for processed frames & Lightbox modal
+    │   │   └── ui/                  # Shadcn UI primitives (button, card, slider, badge, field, etc.)
     │   └── lib/
-    │       ├── api.ts          # Client gọi API backend (uploadVideoApi, analyzeVideoApi,...)
-    │       ├── interface.ts    # TypeScript interfaces (VideoAnalysisResult, DetectionItem,...)
+    │       ├── api.ts          # Backend API client (uploadVideoApi, analyzeVideoApi, etc.)
+    │       ├── interface.ts    # TypeScript interfaces (VideoAnalysisResult, DetectionItem, etc.)
     │       └── utils.ts        # Helper functions (cn, formatBytes, formatSeconds)
     ├── package.json
     └── tsconfig.json
 ```
 
----
+## 4. 4. AI Pipeline Architecture (AIPipeline)
 
-## 4. Chi Tiết Pipeline 3 Mô Hình AI (`AIPipeline`)
+Core implementation: backend/app/services/ai_pipeline.py
 
-File thực thi chính: [`backend/app/services/ai_pipeline.py`](file:///c:/Users/lenovoo/Documents/APP/NienLuanAPP/backend/app/services/ai_pipeline.py)
+### Model 1 - Audio Classification (\_infer_audio):
 
-1. **Mô hình 1 - Audio Classification (`_infer_audio`)**:
-    - **Backbone**: `ResNet-18` tùy biến nhận đầu vào là Mel-Spectrogram 88 mels.
-    - **Audio Processing**: Âm thanh được trích xuất trực tiếp bằng `torchaudio`, resample về 16kHz, chuyển sang Mel-Spectrogram + AmplitudeToDB, chia thành từng đoạn (chunk 10s, hop 5s).
-    - **Đầu ra**: `predicted_class_name`, `confidence`, `predicted_class_index`, xác suất trung bình trên toàn video.
+Backbone: 6 final layer of MERT
 
-2. **Mô hình 2 - Object & Clothing Detection/Segmentation (`_infer_objects`)**:
-    - **Framework**: Roboflow Inference SDK gọi Workflow `trangphucvadaocu-vtrangphucvadaocu-2-yolov8s-t1-logic`.
-    - **Đầu ra**:
-        - `trangphuc_output`: Bounding boxes nhận diện trang phục cổ truyền (Áo cung đình, Áo quan họ, Áo tứ thân, Áo dài, Trang phục Tây Nguyên,...).
-        - `nhaccu_output`: Đa giác / RLE segmentation mask nhận diện nhạc cụ truyền thống (Đàn tranh, Đàn sến, Guitar, Trống,...).
-    - **Visual Evidence Export**: Tự động vẽ bounding box màu xanh lá và đè mask màu đỏ (`cv2.addWeighted`) lên từng frame, lưu ảnh trực tiếp vào `backend/processed/<video_id>/frames/frame_XXXXXX.jpg` và ghi `metadata.json`.
+Output: predicted_class_name, confidence, predicted_class_index, and video-wide averaged probabilities.
 
-3. **Mô hình 3 - Concept Classification (`_infer_concepts`)**:
-    - **Backbone**: `DINOv2 ViT-S/14` (facebookresearch) đóng băng trọng số (Feature Extractor) + một lớp Linear Classifier đã train (`classifier.pth`).
-    - **Vocabulary**: Khớp nối nhãn dựa vào [`concept_vocab.json`](file:///c:/Users/lenovoo/Documents/APP/NienLuanAPP/backend/weights/concept_vocab.json).
-    - **Đầu ra**: Mảng `predictions: [{ "concept": "<mô tả>", "confidence": float }]` lọc theo ngưỡng `threshold`.
+### Model 2 - Object & Clothing Detection/Segmentation (\_infer_objects):
 
----
+Framework: Roboflow Inference SDK running workflow trangphucvadaocu-vtrangphucvadaocu-2-yolov8s-t1-logic.
 
-## 5. Luồng Dữ Liệu (Data Flow)
+Output:
 
-1. **Đính kèm và gửi câu hỏi**:
-    - Người dùng chọn video trong composer, nhập câu hỏi rồi gửi; file chỉ được tải lên khi gửi.
-    - Client gửi `POST /api/videos/upload` (multipart/form-data) -> Lưu file vào `backend/storage/uploads/<video_id>.mp4`.
-    - Trích xuất metadata thời lượng, fps, độ phân giải bằng OpenCV -> Cập nhật `storage/uploads/videos_meta.json`.
-2. **Inference / Phân tích**:
-    - Client gửi `POST /api/videos/{video_id}/analyze?frame_count=20&threshold=0.7`.
-    - Backend gọi `ai_pipeline.analyze()` chạy trong threadpool để tránh chặn event loop FastAPI.
-    - 3 mô hình chạy lần lượt, trích xuất `frame_count` khung hình cách đều.
-    - Các frame có hoặc không có detection được lưu vào `backend/processed/<video_id>/frames/`.
-    - Trả về payload JSON dạng:
-        ```json
-        {
-          "video_id": "uuid",
-          "results": {
-            "audio": { "predicted_class_name": "...", "confidence": 0.95 },
-            "objects": { "counts": { ... }, "frames": [ { "frame_index": 0, "image": "frames/frame_000000.jpg", "detections": { ... } } ] },
-            "concepts": { "predictions": [ { "concept": "...", "confidence": 0.88 } ], "threshold": 0.7 }
-          }
-        }
-        ```
-3. **Hiển thị và trả lời RAG**:
-    - Frontend hiển thị câu hỏi của người dùng, tiếp đến là kết quả phân tích; sau đó mới gọi `POST /api/videos/{video_id}/chat` và hiển thị câu trả lời RAG.
-    - Component [`EvidenceGallery.tsx`](file:///c:/Users/lenovoo/Documents/APP/NienLuanAPP/frontend/src/components/EvidenceGallery.tsx) kiểm tra: **Chỉ hiển thị khi `predictions` không rỗng**.
-    - Hiển thị danh sách concept badges và dải ảnh thu nhỏ (mini gallery) lấy trực tiếp từ static route `/processed/<video_id>/frames/...`.
-    - Khi bấm vào khung hình bất kỳ, mở Lightbox Modal phóng to ảnh và hiển thị chi tiết các đối tượng/trang phục đã nhận diện trên frame đó.
-    - Chat gửi history dưới dạng mảng message với role `user` / `model`; RAG truy xuất bằng câu hỏi kèm nhãn âm thanh hiển thị.
+trangphuc_output: Bounding boxes for traditional costumes (Áo cung đình, Áo quan họ, Áo tứ thân, Áo dài, Trang phục Tây Nguyên, etc.).
 
----
+nhaccu_output: Polygon / RLE segmentation masks for traditional instruments (Đàn tranh, Đàn sến, Guitar, Trống, etc.).
 
-## 6. Quy Tắc & Lưu Ý Cho Các Session Sau (Rules & Guidelines)
+Visual Evidence Export: Draws green bounding boxes and overlays red masks (cv2.addWeighted) per frame, saving images to backend/processed/<video_id>/frames/frame_XXXXXX.jpg and writing metadata.json.
 
-1. **Static Files & CORS**:
-    - Thư mục `processed/` được mount tại cả `/processed` và `/static/processed` trong `app/main.py`. Mọi URL trích xuất ảnh frame từ backend luôn dùng pattern `${API_BASE_URL}/processed/${videoId}/${frame.image}` (xem [`getProcessedImageUrl()`](file:///c:/Users/lenovoo/Documents/APP/NienLuanAPP/frontend/src/lib/api.ts)).
-2. **Thư viện UI Frontend**:
-    - Sử dụng Tailwind v4. Các component mới cần tuân thủ cấu trúc của `frontend/src/components/ui/`.
-    - Các AI element luôn phải sử dụng AI SDK của shadcn/ui.
-    - Tránh dùng các thư viện ngoài nếu có thể dùng Lucide icons và Tailwind native.
-3. **Môi trường Windows Sandbox**:
-    - Lưu ý khi thao tác file trên Windows: đường dẫn có thể là `\` hoặc `/`, các file text có thể chứa CRLF (`\r\n`).
-    - Lệnh `npm run build` trên máy local không có Internet có thể gặp lỗi font Google Fonts; dùng `npx tsc -p frontend/tsconfig.json --noEmit` để type-check an toàn.
-4. **User's rule**:
-    - Backend phải luôn khai báo type tường minh đối với các kiểu dữ liệu. Để chung vào sharedInterface nếu có sử dụng chung giữ ai pipeline và rag_pipeline
+### Model 3 - Concept Classification (\_infer_concepts):
 
----
+Backbone: Frozen DINOv2 ViT-S/14 (facebookresearch) feature extractor + trained linear classifier head (classifier.pth).
+
+Vocabulary: Maps labels using concept_vocab.json.
+
+Output: predictions: [{ "concept": "<description>", "confidence": float }] filtered by threshold.
+
+## 5. Data Flow
+
+Attachment & Prompt Submission:
+
+User selects a video in the composer, types a prompt, and submits (upload triggers only on submit).
+
+Client calls POST /api/videos/upload (multipart/form-data) -> saves file to backend/storage/uploads/<video_id>.mp4.
+
+OpenCV extracts duration, fps, and resolution -> updates storage/uploads/videos_meta.json.
+
+Inference / Analysis:
+
+Client calls POST /api/videos/{video_id}/analyze?frame_count=20&threshold=0.7.
+
+Backend executes ai_pipeline.analyze() in a threadpool to prevent blocking the FastAPI event loop.
+
+All 3 models run sequentially across frame_count uniformly sampled frames.
+
+Sampled frames (with or without detections) are saved to backend/processed/<video_id>/frames/.
+
+Response JSON structure:
+
+```JSON
+{
+"video_id": "uuid",
+"results": {
+"audio": { "predicted_class_name": "...", "confidence": 0.95 },
+"objects": { "counts": { ... }, "frames": [ { "frame_index": 0, "image": "frames/frame_000000.jpg", "detections": { ... } } ] },
+"concepts": { "predictions": [ { "concept": "...", "confidence": 0.88 } ], "threshold": 0.7 }
+}
+}
+```
+
+Rendering & RAG Chat:
+
+Frontend renders the user's message, displays analysis results, then calls POST /api/videos/{video_id}/chat to render the RAG response.
+
+EvidenceGallery.tsx renders only when predictions is non-empty, displaying concept badges and a thumbnail strip loaded from /processed/<video_id>/frames/....
+
+Clicking a thumbnail opens a Lightbox modal showing the enlarged frame and its detected objects/costumes.
+
+Chat sends message history (user / model roles); RAG retrieves context using the user's query combined with the predicted audio display label.
+
+## 6. Rules & Guidelines for Future Sessions
+
+- Static Files & CORS:
+  processed/ is mounted at both /processed and /static/processed in app/main.py. Always construct frame URLs using ${API_BASE_URL}/processed/${videoId}/${frame.image} (see getProcessedImageUrl()).
+
+- Frontend UI Libraries:Use Tailwind CSS v4. New components must follow the conventions in frontend/src/components/ui/.AI UI elements must use shadcn/ui AI SDK components.Avoid adding external UI libraries when Lucide icons and native Tailwind suffice.
+
+- Windows Sandbox Environment:Offline local npm run build may fail due to Google Fonts fetching; use npx tsc -p frontend/tsconfig.json --noEmit for safe type-checking.
+
+- User's Rule:
+  Backend functions must always declare explicit return types. Place shared types/interfaces used across pipelines in sharedInterface.

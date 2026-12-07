@@ -148,7 +148,9 @@ class FrameMetadata(TypedDict):
 class ObjectsMetadata(TypedDict, total=False):
     frames_analyzed: int
     counts: dict[str, int]
+    frame_counts: dict[str, int]
     frames: list[FrameMetadata]
+    
 
 
 class Citation(TypedDict):

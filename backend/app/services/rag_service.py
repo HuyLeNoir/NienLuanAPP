@@ -107,7 +107,6 @@ class CulturalRAGService:
         self.fallback_chat_models = [
             "gemini-3.5-flash-lite",
             "gemini-3.5-flash",
-            "gemini-3.1-flash-lite",
         ]
 
         self._genai_client: Any = None
@@ -411,7 +410,7 @@ class CulturalRAGService:
             supported_object_labels.append(lbl)
             frame_suffix = f" (trên {frames_analyzed} khung hình)" if frames_analyzed else ""
             object_lines.append(
-                f"- {format_object_name(lbl)}: xuất hiện {cnt} lần{frame_suffix} [weight: {weight:.1f}]"
+                f"- {format_object_name(lbl)}: xuất hiện {cnt} lần {frame_suffix} [weight: {weight:.1f}]"
             )
             object_keywords.append(f"{OBJECT_DISPLAY_NAMES.get(lbl, lbl)} {lbl}")
 
@@ -610,16 +609,17 @@ class CulturalRAGService:
             or "Chưa xác định"
         )
         retrieval_query = f"{question} ({target_display})"
-        chunks = self.retrieve_context(retrieval_query, top_k=3)
+        chunks = self.retrieve_context(retrieval_query, top_k=5)
         citations = self._to_citations(chunks)
 
         prompt = (
             f"[NGỮ CẢNH VIDEO (video_id={video_id})]\n{evidence_text}\n\n"
             f"[TÀI LIỆU THAM KHẢO TỪ VECTORDB]\n{self._format_chunks_for_prompt(chunks)}\n\n"
             f"[CÂU HỎI CỦA NGƯỜI DÙNG]\n{question}\n\n"
-            f"Hãy trả lời câu hỏi trên bằng tiếng Việt theo văn phong giải đáp thắc mắc của người dùng về di sản văn hoá Việt Nam,"
+            f"Hãy trả lời câu hỏi trên bằng tiếng Việt cho câu hỏi có liên quan của người dùng."
+            f"Hãy từ chối các câu hỏi không liên quan đến nội dung video hoặc kiến thức di sản Việt Nam"
             f"Bám sát dữ liệu video và tài liệu tham khảo, kèm trích dẫn `[Nguồn: ...]`."
-            f" Nếu không tìm thấy thông tin trong ngữ cảnh, hãy trả lời trung thực rằng không có dữ liệu đủ để giải đáp câu hỏi."
+            f"Nếu không tìm thấy thông tin trong ngữ cảnh, hãy trả lời trung thực rằng không có dữ liệu đủ để giải đáp câu hỏi."
         )
         contents: list[GeminiMessage] = [
             {

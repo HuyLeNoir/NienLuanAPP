@@ -59,36 +59,30 @@ OBJECT_SCORE_MATRIX: dict[str, dict[str, float]] = {
         "guitar": 1.0,
         "dan_sen": 1.0,
         "dan_tranh": 0.8,
-        "dan_ty_ba": 0.7,
+        "dan_ty_ba": 0.4,
         "dan_nguyet": 0.7,
         "dan_co": 0.7,
         "dan_bau": 0.7,
-        "sao": 0.5,
-        "ao_dai": 0.5,
-        "sinh_tien": 0.4,
     },
     "HatXoan": {
-        "ao_dai": 0.5,
         "fan": 0.5,
         "trangphuc_namhatxoan": 1.0,
+        "trangphuc_namhatxoan2": 1.0,
         "trangphuc_nuhatxoan": 1.0,
         "trong_quan": 1.0,
         "trong": 0.6,
-        "phach": 0.5,
     },
     "NhaNhacCungDinhHue": {
-        "dan_tranh": 0.5,
+        "dan_tranh": 0.7,
         "dan_ty_ba": 0.8,
         "dan_nguyet": 0.6,
         "dan_co": 0.6,
-        "sao": 0.5,
+        "sao": 0.5, 
         "trangphuc_cungdinh_nam": 1.0,
         "trangphuc_cungdinh_nam_2": 1.0,
         "trangphuc_cungdinh_vucong": 1.0,
         "trangphuc_cungdinh_vucong_2": 1.0,
         "den_long": 1.0,
-        "ken": 1.0,
-        "sinh_tien": 0.8,
         "fan": 0.7,
         "trong": 0.6,
     },
@@ -98,25 +92,13 @@ OBJECT_SCORE_MATRIX: dict[str, dict[str, float]] = {
         "trong": 0.5,
     },
     "QuanHoBacNinh": {
-        "dan_tranh": 0.4,
-        "dan_nguyet": 0.5,
-        "dan_co": 0.4,
-        "dan_bau": 0.5,
-        "sao": 0.5,
-        "ao_dai": 0.4,
-        "fan": 0.7,
         "trangphuc_quanho_nu": 1.0,
         "trangphuc_quanho_nam": 1.0,
         "non_quai_thau": 1.0,
-        "ao_tu_than": 1.0,
-        "ao_ngu_than": 0.8,
     },
     "CaTru": {
-        "ao_dai": 0.5,
-        "ao_ngu_than": 0.6,
         "trong": 0.6,
         "dan_day": 1.0,
-        "phach": 0.9,
     },
 }
 
@@ -203,20 +185,31 @@ def _extract_visual_scores(
     return scores, sorted_candidates[: max(0, top_k)]
 
 
-def _normalize_object_counts(metadata: PersistedVideoMetadata) -> tuple[dict[str, int], int]:
+def _normalize_object_counts(metadata: PersistedVideoMetadata) -> tuple[dict[str, int], dict[str, int], int]:
     objects_data = normalize_objects_metadata(metadata)
+    raw_frame_counts = objects_data.get("frame_counts") or {}
     raw_counts = objects_data.get("counts") or {}
     frames_analyzed = int(objects_data.get("frames_analyzed") or 0)
     merged: dict[str, int] = {}
+    merged_frame_counts: dict[str, int] = {}
     for raw_label, raw_count in raw_counts.items():
         count = int(raw_count or 0)
         if count <= 0:
             continue
         canon = normalize_object_label(str(raw_label))
-        merged[canon] = merged.get(canon, 0) + count
-    return merged, frames_analyzed
+        merged[canon] = merged.get(canon, 0) + raw_count
+    
+    
+    for raw_label, raw_count in raw_frame_counts.items():
+            count = int(raw_count or 0)
+            if count <= 0:
+                continue
+            canon = normalize_object_label(str(raw_label))
+            merged_frame_counts[canon] = merged_frame_counts.get(canon, 0)  + raw_count
+    return merged,merged_frame_counts, frames_analyzed
 
 
+#need confidence factor
 def _compute_concept_score(
     positive_concepts: list[str],
     target_class: str,
@@ -254,7 +247,7 @@ def _compute_object_score(
                 if frames_analyzed > 0
                 else 1.0
             )
-            weighted_sum += weight * presence_factor
+            weighted_sum += weight * presence_factor #should have confidence factor
     denom = max(1.0, float(min(len(object_counts), 2)))
     return min(1.0, weighted_sum / denom), matched
 
@@ -293,17 +286,18 @@ def score_and_filter_metadata(
         for item in (concepts.get("mean_score") or [])
         if isinstance(item, dict) and item.get("concept_id")
     }
-    object_counts, frames_analyzed = _normalize_object_counts(metadata)
+    object_counts, object_frame_counts, frames_analyzed = _normalize_object_counts(metadata)
 
     rankings: list[CandidateScoreDetail] = []
     for cand in candidate_union:
         a_score = audio_scores.get(cand, 0.0)
         c_score, matched_concepts = _compute_concept_score(positive_concepts, cand)
         o_score, matched_objects = _compute_object_score(
-            object_counts, frames_analyzed, cand
+            object_frame_counts, frames_analyzed, cand
         )
 
-        if positive_concepts and object_counts:
+        #current weight for object and concept. Mot calibrate in validation set yet.
+        if positive_concepts and object_counts and object_frame_counts:
             v_score = 0.5 * c_score + 0.5 * o_score
         elif positive_concepts:
             v_score = c_score
@@ -373,6 +367,7 @@ def score_and_filter_metadata(
                     "label": obj_label,
                     "display_name": OBJECT_DISPLAY_NAMES.get(obj_label, obj_label),
                     "count": count,
+                    "frame_counts": object_frame_counts.get(obj_label, 0),
                     "weight": weight,
                 }
             )

@@ -422,6 +422,7 @@ class VideoInferencePipeline:
         ]
 
         counts: dict[str, int] = {}
+        frame_counts: dict[str, int] = {}
         frame_metadata: list[FrameMetadata] = []
 
         try:
@@ -445,6 +446,8 @@ class VideoInferencePipeline:
                     frame_metadata.append(meta)
                     for label in labels:
                         counts[label] = counts.get(label, 0) + 1
+                    for label in set(labels):
+                        frame_counts[label] = frame_counts.get(label, 0) + 1
         finally:
             if CLEANUP_RAW_FRAMES and raws_dir.exists():
                 shutil.rmtree(raws_dir, ignore_errors=True)
@@ -453,6 +456,7 @@ class VideoInferencePipeline:
         return {
             "frames_analyzed": len(frame_metadata),
             "counts": counts,
+            "frame_counts": frame_counts,
             "frames": frame_metadata,
         }
 
